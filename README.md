@@ -49,7 +49,7 @@ Cada dispositivo tiene un id anónimo (UUID en localStorage). Si la API falla, l
 
 ## IA para "Tu yo de 2031" y "El dron del alma"
 
-`api/ia.js` elige el proveedor así: si hay `ANTHROPIC_API_KEY` usa Claude (`CLAUDE_MODEL`, por defecto `claude-opus-5-5`, con el respaldo automático del servidor ante rechazos activado); si no, usa OpenRouter con `OPENROUTER_API_KEY` (`OPENROUTER_MODEL`, por defecto `openrouter/free`, que elige al azar un modelo gratuito). Puedes forzar uno con `AI_PROVIDER=claude|openrouter`.
+`api/ia.js` elige el proveedor así: si hay `ANTHROPIC_API_KEY` usa Claude (`CLAUDE_MODEL`, por defecto `claude-opus-5-5`, con el respaldo automático del servidor ante rechazos activado); si no, usa OpenRouter con `OPENROUTER_API_KEY` (`OPENROUTER_MODEL`, por defecto `openrouter/free`, que elige al azar un modelo gratuito). Si un modelo devuelve la respuesta vacía o falla, se reintenta hasta tres veces con `OPENROUTER_FALLBACKS` (por defecto, otra vez `openrouter/free`), y el log de Vercel registra el modelo, el motivo de corte y el error de cada intento. Puedes forzar uno con `AI_PROVIDER=claude|openrouter`.
 
 - La clave de Claude se crea en console.anthropic.com → API Keys. La de OpenRouter en openrouter.ai → Keys.
 - OpenRouter gratis sí funciona, pero los modelos gratuitos tienen límites de uso más bajos, a veces no están disponibles y escriben con menos matiz en español. Para cartas que recuerden bien y suenen humanas, Claude da mejor resultado. Si quieres un modelo gratuito fijo, usa su id con `:free`.
