@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>EscapeThor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, tender, nocturnal — few hues, lots of air
+   IDEA: a planisphere / night-sky chart you can play like an instrument
+   PICTURE: full-screen living sky; your notes are stars; your finger is a comet that sings
+   COLOUR and TYPE: deep ink-navy night in both themes, lavender + teal glow, warm amber accent; Sora light
+   LAYOUT: sky fills everything; slim input dock at bottom; floating comet button for the game */
+:root{color-scheme:dark;--bg:#04050d;--ink:#e9e6ff;--dim:#8f8ab8;--lav:#b8a9ff;--teal:#7fe3d4;--amber:#ffd6a5;--glass:rgba(20,22,48,.62);--line:rgba(184,169,255,.18)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Sora,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#sky{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;background:radial-gradient(120% 80% at 50% 110%,#141a3d 0%,#080a1c 45%,#04050d 100%)}
+.top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 18px 0;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.top h1{margin:0;font-weight:300;font-size:22px;letter-spacing:.02em;line-height:1.1}
+.top h1 b{font-weight:700;color:var(--lav)}
+.top p{margin:4px 0 0;font-size:13px;color:var(--dim);max-width:30ch;transition:opacity .8s}
+.mute{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(10px);display:grid;place-items:center;cursor:pointer}
+.mute svg{width:20px;height:20px}
+</style>
+<canvas id="sky"></canvas>
+<header class="top">
+  <div><h1>Escape<b>Thor</b></h1><p id="hint">Desliza el dedo por el cielo para tocar música. Toca una estrella para leerla.</p></div>
+  <button class="mute" id="mute" aria-label="Silenciar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+</header>
+
+<style>
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);width:min(560px,calc(100% - 28px));display:flex;gap:8px;padding:6px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px)}
+.dock input{flex:1;border:0;background:transparent;padding:0 14px;font-size:16px;outline:none;height:44px}
+.dock input::placeholder{color:var(--dim)}
+.dock button{height:44px;padding:0 18px;border:0;border-radius:999px;background:linear-gradient(135deg,var(--lav),var(--teal));color:#0a0b1e;font-weight:700;cursor:pointer;white-space:nowrap}
+.dock button:focus-visible,.mute:focus-visible,.fab:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+.fab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 84px);width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,214,165,.35);background:radial-gradient(circle at 35% 30%,#3a2f55,#14102a);box-shadow:0 0 24px rgba(255,214,165,.25);cursor:pointer;display:grid;place-items:center;animation:bob 4s ease-in-out infinite}
+.fab svg{width:30px;height:30px}
+@keyframes bob{50%{transform:translateY(-6px)}}
+</style>
+<form class="dock" id="form" autocomplete="off">
+  <input id="txt" maxlength="140" placeholder="Escribe algo y vuélvelo estrella…" aria-label="Texto de la estrella">
+  <button type="submit">Crear ✦</button>
+</form>
+<button class="fab" id="fab" aria-label="Abrir juego">
+  <svg viewBox="0 0 32 32" fill="none"><circle cx="20" cy="12" r="5" fill="#ffd6a5"/><path d="M16 15 5 26M18 17l-7 9M14 13l-9 5" stroke="#ffd6a5" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></svg>
+</button>
+
+<style>
+.veil{position:fixed;inset:0;display:none;place-items:center;background:rgba(4,5,13,.55);backdrop-filter:blur(6px);padding:20px;z-index:5}
+.veil.on{display:grid}
+.card{width:min(420px,100%);background:linear-gradient(160deg,#16183a,#0c0d22);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
+.card .dot{width:14px;height:14px;border-radius:50%;box-shadow:0 0 18px currentColor;background:currentColor;margin-bottom:14px}
+.card q{display:block;font-size:20px;font-weight:300;line-height:1.35;quotes:none;overflow-wrap:anywhere}
+.card small{display:block;color:var(--dim);margin-top:12px;font-size:13px}
+.row{display:flex;gap:8px;margin-top:20px;justify-content:flex-end}
+.btn{height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer}
+.btn.pri{background:var(--lav);color:#0a0b1e;border:0;font-weight:700}
+.btn.del{color:#ffb4b4}
+</style>
+<div class="veil" id="veil" role="dialog" aria-modal="true">
+  <div class="card">
+    <div class="dot" id="cdot"></div>
+    <q id="ctext"></q>
+    <small id="cdate"></small>
+    <div class="row"><button class="btn del" id="cdel">Borrar</button><button class="btn pri" id="cclose">Cerrar</button></div>
+  </div>
+</div>
+
+<style>
+#gamewrap{position:fixed;inset:0;z-index:6;display:none;background:#04050d}
+#gamewrap.on{display:block}
+#game{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.ghud{position:absolute;top:calc(env(safe-area-inset-top) + 14px);left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.ghud span{font-size:15px;color:var(--dim)}
+.ghud b{color:var(--amber);font-size:22px;font-weight:700;margin-left:6px}
+.ghud button{pointer-events:auto}
+.gmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;pointer-events:none}
+.gmsg div{pointer-events:auto;max-width:340px}
+.gmsg h2{margin:0 0 6px;font-size:34px;line-height:1.05;font-weight:700;text-wrap:balance}
+.gmsg p{color:var(--dim);margin:0 0 20px;font-size:15px}
+.gmsg .btn{padding:0 28px}
+</style>
+<div id="gamewrap">
+  <canvas id="game"></canvas>
+  <div class="ghud"><span>Puntos<b id="gscore">0</b></span><span>Récord<b id="gbest">0</b></span><button class="btn" id="gclose" aria-label="Cerrar juego">✕</button></div>
+  <div class="gmsg" id="gmsg"><div><h2 id="gtitle">Lluvia de meteoros</h2><p id="gsub">Arrastra tu luz para esquivar meteoros y atrapar polvo de estrellas.</p><button class="btn pri" id="gstart">Jugar</button></div></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const HUES=[255,170,30,200,300,140];
+const today=()=>{const d=new Date();return d.toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'})};
+
+/* ---------- AUDIO ---------- */
+let ac=null,master,delay,fb,pad,padGain,padFilt,muted=store.get('cs-muted',false);
+const SCALE=[0,3,5,7,10];
+function noteFreq(i){const o=Math.floor(i/5),s=SCALE[((i%5)+5)%5];return 130.81*Math.pow(2,o+s/12)}
+function initAudio(){
+  if(ac){if(ac.state==='suspended')ac.resume().catch(()=>{});return}
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    master=ac.createGain();master.gain.value=muted?0:.8;
+    const comp=ac.createDynamicsCompressor();
+    delay=ac.createDelay(1.5);delay.delayTime.value=.38;fb=ac.createGain();fb.gain.value=.42;
+    const wet=ac.createGain();wet.gain.value=.35;
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;
+    delay.connect(lp);lp.connect(fb);fb.connect(delay);lp.connect(wet);wet.connect(master);
+    master.connect(comp);comp.connect(ac.destination);
+    pad=ac.createOscillator();pad.type='triangle';
+    const pad2=ac.createOscillator();pad2.type='sine';
+    padFilt=ac.createBiquadFilter();padFilt.type='lowpass';padFilt.frequency.value=800;padFilt.Q.value=4;
+    padGain=ac.createGain();padGain.gain.value=0;
+    pad.connect(padFilt);pad2.connect(padFilt);padFilt.connect(padGain);padGain.connect(master);padGain.connect(delay);
+    pad.frequency.value=220;pad2.frequency.value=110;pad.start();pad2.start();
+    pad.partner=pad2;
+  }catch(e){ac=null}
+}
+function pluck(freq,vol=.22,type='sine',dur=1.6){
+  if(!ac)return;const t=ac.currentTime;
+  const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0008,t+dur);
+  o.connect(g);g.connect(master);g.connect(delay);o.start(t);o.stop(t+dur+.05);
+}
+function bell(freq){pluck(freq,.18,'sine',2.4);pluck(freq*2.01,.06,'sine',1.4);pluck(freq*3.98,.025,'sine',.8)}
+function thud(){if(!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(40,t+.5);g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.6);o.connect(g);g.connect(master);o.start(t);o.stop(t+.65)}
+function setMute(m){muted=m;store.set('cs-muted',m);if(master)master.gain.setTargetAtTime(m?0:.8,ac.currentTime,.05);$('waves').style.opacity=m?.15:1;$('mute').setAttribute('aria-label',m?'Activar sonido':'Silenciar')}
+$('mute').onclick=()=>{initAudio();setMute(!muted)};setMute(muted);
+
+/* ---------- SKY ---------- */
+const cv=$('sky'),cx=cv.getContext('2d');let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+const dust=Array.from({length:180},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.1+.2,p:Math.random()*6.28,s:.5+Math.random()*1.5}));
+const SEED=[
+  {t:'Esto también pasa.',x:.28,y:.32,h:255,d:today()},
+  {t:'Hoy construí algo bonito.',x:.7,y:.24,h:170,d:today()},
+  {t:'Desliza el dedo cerca de las estrellas: cada una canta.',x:.55,y:.5,h:30,d:today()},
+  {t:'Lo que creo con mis manos también me sostiene.',x:.2,y:.62,h:200,d:today()},
+  {t:'Mañana es otro intento.',x:.8,y:.66,h:300,d:today()}];
+const prep=(s,i)=>{s.e=0;s.ph=Math.random()*6.28;s.cd=0;s.note=10+(i*3)%10;return s};
+let stars=(store.get('cs-stars',null)||SEED.map(o=>({...o}))).map(prep);
+const save=()=>store.set('cs-stars',stars.map(({id,t,x,y,h,d})=>({id,t,x,y,h,d})));
+save();
+
+/* ---------- API (Vercel + MongoDB). Si no hay servidor, todo queda en este dispositivo ---------- */
+let DEV=store.get('cs-device',null);
+if(!DEV){DEV=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});store.set('cs-device',DEV)}
+async function api(path,opt){const r=await fetch('/api/'+path,opt);if(!r.ok)throw new Error(r.status);return r.json()}
+const post=b=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+(async()=>{try{
+  const list=await api('stars?device='+DEV);
+  if(!list.length&&!store.get('cs-seeded',false)){
+    for(const s of stars){const r=await api('stars',post({device:DEV,t:s.t,x:s.x,y:s.y,h:s.h,d:s.d}));s.id=r.id}
+    store.set('cs-seeded',true);save();return}
+  store.set('cs-seeded',true);
+  stars=list.map((s,i)=>prep({id:s._id,t:s.t,x:s.x,y:s.y,h:s.h,d:s.d}));links=[];save();
+}catch(e){}})();
+
+let trail=[],parts=[],links=[],ptr=null,lastNote=-1,hintGone=false;
+function hue(){return (performance.now()/30)%360}
+function spawn(x,y,n,h,sp=2.2){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=Math.random()*sp;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.3,l:1,h:h+Math.random()*40-20,r:Math.random()*2+.6})}}
+
+cv.addEventListener('pointerdown',e=>{
+  initAudio();cv.setPointerCapture(e.pointerId);
+  ptr={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),moved:0,lx:e.clientX,ly:e.clientY};
+  trail.push({x:ptr.x,y:ptr.y,l:1,h:hue()});
+  if(ac){padGain.gain.cancelScheduledValues(ac.currentTime);padGain.gain.setTargetAtTime(.12,ac.currentTime,.08)}
+  playAt(ptr.x,ptr.y,true);
+  if(!hintGone){hintGone=true;setTimeout(()=>$('hint').style.opacity=0,4000)}
+});
+cv.addEventListener('pointermove',e=>{
+  if(!ptr)return;const x=e.clientX,y=e.clientY,dx=x-ptr.lx,dy=y-ptr.ly,sp=Math.hypot(dx,dy);
+  ptr.moved+=sp;ptr.x=x;ptr.y=y;ptr.lx=x;ptr.ly=y;
+  const h=hue();trail.push({x,y,l:1,h});if(trail.length>90)trail.shift();
+  spawn(x,y,Math.min(6,1+sp/8|0),h,1.5+sp/20);
+  playAt(x,y,false,sp);
+});
+function endPtr(e){
+  if(!ptr)return;
+  if(ac)padGain.gain.setTargetAtTime(0,ac.currentTime,.25);
+  if(ptr.moved<10&&performance.now()-ptr.t<400){const s=nearest(ptr.sx,ptr.sy,34);if(s)openCard(s)}
+  ptr=null;lastNote=-1;
+}
+cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
+
+function playAt(x,y,force,sp=0){
+  const idx=Math.round((1-y/H)*14);
+  if(ac){
+    const f=noteFreq(idx);const t=ac.currentTime;
+    pad.frequency.setTargetAtTime(f,t,.06);pad.partner.frequency.setTargetAtTime(f/2,t,.06);
+    padFilt.frequency.setTargetAtTime(300+(x/W)*2600+sp*25,t,.05);
+  }
+  if(idx!==lastNote||force){if(lastNote!==-1||force)pluck(noteFreq(idx+5),.12,'triangle',1.1);lastNote=idx}
+  const now=performance.now();
+  stars.forEach(s=>{const sx=s.x*W,sy=s.y*H,d=Math.hypot(sx-x,sy-y);
+    if(d<70){s.e=1;if(now-s.cd>500){s.cd=now;bell(noteFreq(s.note+5));spawn(sx,sy,18,s.h,3);
+      const other=stars.filter(o=>o!==s&&o.e>.3);other.slice(-2).forEach(o=>links.push({a:s,b:o,l:1}))}}});
+}
+function nearest(x,y,r){let best=null,bd=r;stars.forEach(s=>{const d=Math.hypot(s.x*W-x,s.y*H-y);if(d<bd){bd=d;best=s}});return best}
+
+function draw(now){
+  cx.clearRect(0,0,W,H);
+  const T=now/1000;
+  for(const d of dust){cx.globalAlpha=.25+.35*Math.sin(T*d.s+d.p)**2;cx.fillStyle='#cfd2ff';cx.beginPath();cx.arc(d.x*W,d.y*H,d.r,0,6.28);cx.fill()}
+  cx.globalAlpha=1;cx.globalCompositeOperation='lighter';
+  // constellation links
+  links=links.filter(k=>(k.l-=.006)>0);
+  for(const k of links){cx.strokeStyle=`hsla(${k.a.h},90%,75%,${k.l*.55})`;cx.lineWidth=1.2;cx.beginPath();cx.moveTo(k.a.x*W,k.a.y*H);cx.lineTo(k.b.x*W,k.b.y*H);cx.stroke()}
+  // stars
+  for(const s of stars){
+    s.e*=.975;const x=s.x*W,y=s.y*H,tw=.75+.25*Math.sin(T*1.7+s.ph),r=3+s.e*5;
+    const g=cx.createRadialGradient(x,y,0,x,y,26+s.e*40);
+    g.addColorStop(0,`hsla(${s.h},100%,85%,${.55*tw+.45*s.e})`);g.addColorStop(1,`hsla(${s.h},100%,60%,0)`);
+    cx.fillStyle=g;cx.beginPath();cx.arc(x,y,26+s.e*40,0,6.28);cx.fill();
+    cx.fillStyle=`hsla(${s.h},100%,95%,1)`;cx.beginPath();cx.arc(x,y,r*tw,0,6.28);cx.fill();
+    cx.strokeStyle=`hsla(${s.h},100%,90%,${.35*tw+.5*s.e})`;cx.lineWidth=1;cx.beginPath();
+    const L=8+s.e*22;cx.moveTo(x-L,y);cx.lineTo(x+L,y);cx.moveTo(x,y-L);cx.lineTo(x,y+L);cx.stroke();
+    if(ptr&&s.e>.2){cx.strokeStyle=`hsla(${s.h},90%,80%,${s.e*.5})`;cx.beginPath();cx.moveTo(x,y);cx.lineTo(ptr.x,ptr.y);cx.stroke()}
+  }
+  // trail
+  for(let i=1;i<trail.length;i++){const a=trail[i-1],b=trail[i];b.l-=.018;if(b.l<=0)continue;
+    cx.strokeStyle=`hsla(${b.h},95%,70%,${b.l*.8})`;cx.lineWidth=b.l*9;cx.lineCap='round';cx.shadowBlur=20;cx.shadowColor=`hsl(${b.h},95%,65%)`;
+    cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}
+  cx.shadowBlur=0;trail=trail.filter(p=>p.l>0);
+  // particles
+  parts=parts.filter(p=>(p.l-=.016)>0);
+  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vx*=.98;p.vy=p.vy*.98+.015;
+    cx.fillStyle=`hsla(${p.h},100%,75%,${p.l})`;cx.beginPath();cx.arc(p.x,p.y,p.r*p.l+.3,0,6.28);cx.fill()}
+  if(ptr){const g=cx.createRadialGradient(ptr.x,ptr.y,0,ptr.x,ptr.y,60);g.addColorStop(0,`hsla(${hue()},100%,80%,.5)`);g.addColorStop(1,'transparent');cx.fillStyle=g;cx.beginPath();cx.arc(ptr.x,ptr.y,60,0,6.28);cx.fill()}
+  cx.globalCompositeOperation='source-over';
+  if(!gameOn)requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+/* ---------- STAR CREATION + CARD ---------- */
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();const t=$('txt').value.trim();if(!t)return;initAudio();
+  let x,y,tries=0;do{x=.1+Math.random()*.8;y=.16+Math.random()*.6;tries++}while(tries<40&&stars.some(s=>Math.hypot((s.x-x)*W,(s.y-y)*H)<70));
+  const s={t,x,y,h:HUES[stars.length%HUES.length],d:today(),e:1,ph:Math.random()*6.28,cd:0,note:10+(stars.length*3)%10};
+  stars.push(s);save();$('txt').value='';$('txt').blur();
+  api('stars',post({device:DEV,t,x,y,h:s.h,d:s.d})).then(r=>{s.id=r.id;save()}).catch(()=>{});
+  spawn(x*W,y*H,60,s.h,4);[0,2,4].forEach((k,i)=>setTimeout(()=>bell(noteFreq(s.note+k)),i*140));
+});
+let open=null;
+function openCard(s){open=s;$('ctext').textContent=s.t;$('cdate').textContent=s.d||'';$('cdot').style.color=`hsl(${s.h},100%,75%)`;$('veil').classList.add('on');bell(noteFreq(s.note+5))}
+const close=()=>{$('veil').classList.remove('on');open=null};
+$('cclose').onclick=close;$('veil').onclick=e=>{if(e.target.id==='veil')close()};
+$('cdel').onclick=()=>{if(!open)return;if(open.id)api('stars?device='+DEV+'&id='+encodeURIComponent(open.id),{method:'DELETE'}).catch(()=>{});spawn(open.x*W,open.y*H,40,open.h,5);stars=stars.filter(s=>s!==open);links=links.filter(k=>k.a!==open&&k.b!==open);save();close()};
+addEventListener('keydown',e=>{if(e.key==='Escape'){close();if(gameOn)closeGame()}});
+
+/* ---------- GAME ---------- */
+const gc=$('game'),gx=gc.getContext('2d');let gameOn=false,running=false,GW,GH,pl,mets,dusts,score,best=store.get('cs-best',0),tick,lastT;
+$('gbest').textContent=best;
+api('score?device='+DEV).then(r=>{if(r.best>best){best=r.best;store.set('cs-best',best);$('gbest').textContent=best}}).catch(()=>{});
+function gResize(){GW=innerWidth;GH=innerHeight;gc.width=GW*DPR;gc.height=GH*DPR;gx.setTransform(DPR,0,0,DPR,0,0)}
+$('fab').onclick=()=>{initAudio();gameOn=true;$('gamewrap').classList.add('on');gResize();pl={x:GW/2,y:GH*.78,tx:GW/2,ty:GH*.78};mets=[];dusts=[];score=0;$('gscore').textContent=0;showMsg('Lluvia de meteoros','Arrastra tu luz para esquivar meteoros y atrapar polvo de estrellas.','Jugar');lastT=performance.now();requestAnimationFrame(gLoop)};
+function closeGame(){gameOn=false;running=false;$('gamewrap').classList.remove('on');requestAnimationFrame(draw)}
+$('gclose').onclick=closeGame;
+function showMsg(t,s,b){$('gtitle').textContent=t;$('gsub').textContent=s;$('gstart').textContent=b;$('gmsg').style.display='grid'}
+$('gstart').onclick=()=>{initAudio();$('gmsg').style.display='none';mets=[];dusts=[];score=0;tick=0;running=true;pl.x=pl.tx=GW/2;pl.y=pl.ty=GH*.78};
+gc.addEventListener('pointerdown',e=>{gc.setPointerCapture(e.pointerId);pl.tx=e.clientX;pl.ty=Math.max(GH*.35,e.clientY-40)});
+gc.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch'){pl.tx=e.clientX;pl.ty=Math.max(GH*.35,e.clientY-40)}});
+addEventListener('resize',()=>{if(gameOn)gResize()});
+function gLoop(now){
+  if(!gameOn)return;const dt=Math.min(2,(now-lastT)/16.7);lastT=now;
+  gx.fillStyle='rgba(4,5,13,.35)';gx.fillRect(0,0,GW,GH);
+  for(let i=0;i<40;i++){const d=dust[i];gx.fillStyle='rgba(207,210,255,.35)';gx.fillRect(d.x*GW,((d.y*GH+now*.02*d.s)%GH),d.r,d.r)}
+  pl.x+=(pl.tx-pl.x)*.22*dt;pl.y+=(pl.ty-pl.y)*.22*dt;
+  if(running){
+    tick+=dt;score+=dt*.1;const lvl=1+tick/900;
+    if(Math.random()<.035*lvl*dt)mets.push({x:Math.random()*GW,y:-30,r:10+Math.random()*16,vy:(2.2+Math.random()*2)*lvl,vx:(Math.random()-.5)*1.2,rot:Math.random()*6});
+    if(Math.random()<.02*dt)dusts.push({x:30+Math.random()*(GW-60),y:-20,vy:1.8+Math.random(),h:HUES[Math.random()*6|0]});
+    for(const m of mets){m.y+=m.vy*dt;m.x+=m.vx*dt;m.rot+=.03*dt;if(Math.hypot(m.x-pl.x,m.y-pl.y)<m.r*.8+9){running=false;thud();
+      const s=Math.floor(score);if(s>best){best=s;store.set('cs-best',best);$('gbest').textContent=best;api('score',post({device:DEV,score:best})).catch(()=>{})}
+      showMsg(s>=best&&s>0?'¡Nuevo récord!':'Te alcanzó un meteoro',`Hiciste ${s} puntos. Respira y otra vez.`,'Reintentar')}}
+    for(const d of dusts){d.y+=d.vy*dt;if(Math.hypot(d.x-pl.x,d.y-pl.y)<24){d.got=true;score+=10;bell(noteFreq(10+(score|0)%10))}}
+    mets=mets.filter(m=>m.y<GH+40);dusts=dusts.filter(d=>!d.got&&d.y<GH+20);
+    $('gscore').textContent=Math.floor(score);
+  }
+  gx.globalCompositeOperation='lighter';
+  for(const d of dusts){const g=gx.createRadialGradient(d.x,d.y,0,d.x,d.y,16);g.addColorStop(0,`hsla(${d.h},100%,85%,.95)`);g.addColorStop(1,'transparent');gx.fillStyle=g;gx.beginPath();gx.arc(d.x,d.y,16,0,6.28);gx.fill()}
+  gx.globalCompositeOperation='source-over';
+  for(const m of mets){
+    const tg=gx.createLinearGradient(m.x,m.y,m.x-m.vx*14,m.y-m.vy*14);tg.addColorStop(0,'rgba(255,170,110,.5)');tg.addColorStop(1,'transparent');
+    gx.strokeStyle=tg;gx.lineWidth=m.r*1.2;gx.lineCap='round';gx.beginPath();gx.moveTo(m.x,m.y);gx.lineTo(m.x-m.vx*14,m.y-m.vy*14);gx.stroke();
+    gx.save();gx.translate(m.x,m.y);gx.rotate(m.rot);const g=gx.createRadialGradient(-m.r*.3,-m.r*.3,1,0,0,m.r);g.addColorStop(0,'#8a7a9c');g.addColorStop(1,'#2a2238');gx.fillStyle=g;
+    gx.beginPath();for(let k=0;k<7;k++){const a=k/7*6.28,rr=m.r*(.8+.2*Math.sin(k*2.3));gx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}gx.closePath();gx.fill();gx.restore()}
+  gx.globalCompositeOperation='lighter';
+  const h=hue(),pg=gx.createRadialGradient(pl.x,pl.y,0,pl.x,pl.y,34);pg.addColorStop(0,`hsla(${h},100%,90%,1)`);pg.addColorStop(.3,`hsla(${h},100%,70%,.6)`);pg.addColorStop(1,'transparent');
+  gx.fillStyle=pg;gx.beginPath();gx.arc(pl.x,pl.y,34,0,6.28);gx.fill();gx.globalCompositeOperation='source-over';
+  requestAnimationFrame(gLoop);
+}
+}
+</script>
+</body>
+</html>
