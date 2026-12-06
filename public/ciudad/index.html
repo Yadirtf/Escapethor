@@ -119,6 +119,7 @@ html,body{height:100%;overflow:hidden;background:#0a0418}
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="/assets/guard.js"></script>
 <script src="/vendor/gsap.min.js"></script>
 <script type="module">
 import * as THREE from 'three';
@@ -128,11 +129,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { $, $$, store, makeAudio, muteButton, clamp, sleep, esc, reduceMotion } from '/assets/et.js';
+import { $, $$, store, makeAudio, muteButton, clamp, sleep, esc, reduceMotion, makeRenderer } from '/assets/et.js';
 
 /* ============ ESCENA ============ */
 const canvas = $('#scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = makeRenderer(THREE, canvas);
 renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
 const labelR = new CSS2DRenderer({ element: $('#labels') });
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#0a0418'); scene.fog = new THREE.FogExp2('#140726', .012);
@@ -403,6 +404,7 @@ renderer.setAnimationLoop(() => {
   for (const th of thoughts) if (th.obj) { th.obj.beacon.scale.setScalar(1 + Math.sin(t * 3 + th.slot) * .25 * th.power); }
   controls.update(); composer.render(); labelR.render(scene, cam);
 });
+window.etReady = true;
 </script>
 </body>
 </html>

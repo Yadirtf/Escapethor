@@ -108,6 +108,7 @@ html,body{height:100%;overflow:hidden;background:#0d0d12}
 </div>
 <div class="banner" id="banner"><small id="bk"></small><div id="bt"></div></div>
 
+<script src="/assets/guard.js"></script>
 <script src="/vendor/gsap.min.js"></script>
 <script type="module">
 import * as THREE from 'three';
@@ -116,7 +117,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { $, $$, store, makeAudio, muteButton, makeNoise, clamp, esc, fechaHoy, reduceMotion } from '/assets/et.js';
+import { $, $$, store, makeAudio, muteButton, makeNoise, clamp, esc, fechaHoy, reduceMotion, makeRenderer } from '/assets/et.js';
 
 /* ============ MISIONES ============ */
 const REGIONS = [
@@ -143,7 +144,7 @@ const save = () => store.set('et-misiones', state);
 
 /* ============ ESCENA ============ */
 const canvas = $('#scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = makeRenderer(THREE, canvas);
 renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(42, 1, .1, 400); cam.position.set(18, 22, 26);
@@ -362,6 +363,7 @@ renderer.setAnimationLoop(() => {
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.position.add(s.userData.v); s.userData.v.y -= .004; s.userData.l -= .015; s.material.opacity = s.userData.l; if (s.userData.l <= 0) { scene.remove(s); sparks.splice(i, 1); } }
   controls.update(); composer.render();
 });
+window.etReady = true;
 </script>
 </body>
 </html>

@@ -85,3 +85,12 @@ export async function ia(body, { timeout = 45000 } = {}) {
     return d;
   } catch (e) { return { error: 'La IA tardó demasiado' }; } finally { clearTimeout(to); }
 }
+
+/* Crea el renderer probando configuraciones más livianas si la primera falla
+   (móviles con GPU limitada o con muchas pestañas abiertas). */
+export function makeRenderer(THREE, canvas, opts = {}) {
+  const tries = [{ antialias: true, ...opts }, { antialias: false, ...opts }, { antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false }];
+  let last;
+  for (const o of tries) { try { return new THREE.WebGLRenderer({ canvas, ...o }); } catch (e) { last = e; } }
+  throw last || new Error('Error creating WebGL context.');
+}

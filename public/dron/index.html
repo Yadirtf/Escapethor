@@ -137,6 +137,7 @@ textarea.et-field{min-height:120px;font-size:16px;line-height:1.5}
 </div>
 <button class="et-btn skip" id="skip" type="button">Saltar</button>
 
+<script src="/assets/guard.js"></script>
 <script src="/vendor/gsap.min.js"></script>
 <script type="module">
 import * as THREE from 'three';
@@ -144,11 +145,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { $, $$, store, makeNoise, makeAudio, muteButton, ia, sleep, esc, fechaHoy, reduceMotion, clamp } from '/assets/et.js';
+import { $, $$, store, makeNoise, makeAudio, muteButton, ia, sleep, esc, fechaHoy, reduceMotion, clamp, makeRenderer } from '/assets/et.js';
 
 /* ================= ESCENA ================= */
 const canvas = $('#scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = makeRenderer(THREE, canvas);
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -478,6 +479,7 @@ renderer.setAnimationLoop(() => {
   lanternMesh.material.color.setHSL(.08, 1, .7 + Math.sin(t * 7) * .04);
   composer.render();
 });
+window.etReady = true;
 </script>
 </body>
 </html>
