@@ -1,0 +1,40 @@
+/* EscapeThor — base compartida por todas las experiencias */
+:root{
+  color-scheme:dark;
+  --night:#05060f;--ink:#ece8ff;--dim:#9a95c4;--line:rgba(236,232,255,.14);
+  --glass:rgba(14,15,34,.62);
+  --f-display:"Fraunces",Georgia,serif;
+  --f-ui:"Sora",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{overflow-x:clip}
+html,body{margin:0;background:var(--night);color:var(--ink);font:16px/1.55 var(--f-ui)}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent,#b8a9ff);outline-offset:3px}
+::selection{background:color-mix(in srgb,var(--accent,#b8a9ff) 40%,transparent)}
+
+/* Volver al mazo */
+.et-back{position:fixed;z-index:50;top:calc(env(safe-area-inset-top) + 14px);left:14px;display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--ink);text-decoration:none;font-size:13px;letter-spacing:.04em;transition:border-color .3s,background .3s}
+.et-back:hover{border-color:color-mix(in srgb,var(--accent,#b8a9ff) 60%,transparent)}
+.et-back svg{width:18px;height:18px;flex:none}
+.et-back b{font-family:var(--f-display);font-style:italic;font-weight:500;font-size:15px;letter-spacing:0}
+
+/* Componentes comunes */
+.et-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 24px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;font-weight:500;letter-spacing:.02em;transition:transform .25s var(--ease),background .25s,border-color .25s,opacity .25s;text-decoration:none}
+.et-btn:hover{border-color:color-mix(in srgb,var(--accent,#b8a9ff) 70%,transparent)}
+.et-btn:active{transform:scale(.97)}
+.et-btn.pri{background:var(--accent,#b8a9ff);border-color:transparent;color:#0b0b18;font-weight:600}
+.et-btn.pri:hover{filter:brightness(1.08)}
+.et-btn[disabled]{opacity:.4;pointer-events:none}
+.et-field{width:100%;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:14px;padding:14px 16px;outline:none;transition:border-color .25s,background .25s;resize:vertical}
+.et-field:focus{border-color:color-mix(in srgb,var(--accent,#b8a9ff) 70%,transparent);background:rgba(255,255,255,.06)}
+.et-field::placeholder{color:color-mix(in srgb,var(--dim) 80%,transparent)}
+.et-label{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 8px}
+.et-kicker{font-family:var(--f-mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent,#b8a9ff)}
+.et-panel{background:linear-gradient(160deg,rgba(24,24,52,.78),rgba(10,10,26,.82));border:1px solid var(--line);border-radius:24px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.et-help{font-size:12px;color:var(--dim);line-height:1.5}
+.et-help a{color:var(--ink)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

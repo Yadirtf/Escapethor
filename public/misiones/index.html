@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Misiones de luz — EscapeThor</title>
+<meta name="theme-color" content="#0d0d12">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=JetBrains+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/base.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<style>
+/* IDEA: un diorama de hexágonos apagado, en grises. Cada acción pequeña en la vida real
+   devuelve color a una región y trae a una criatura de luz. La pantalla te manda afuera. */
+:root{--accent:#ffc861}
+html,body{height:100%;overflow:hidden;background:#0d0d12}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+.top{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 14px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:8px 16px;border-radius:999px;background:rgba(14,14,20,.62);border:1px solid var(--line);backdrop-filter:blur(10px);font:500 10.5px var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.top .lb{width:120px;height:4px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
+.top .lb i{display:block;height:100%;background:linear-gradient(90deg,#ffb347,#fff0b0);box-shadow:0 0 10px #ffc861;transition:width 1.4s var(--ease)}
+.top b{color:#fff;font-size:13px}
+
+.panel{position:fixed;z-index:7;left:14px;top:calc(env(safe-area-inset-top) + 70px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:min(370px,calc(100% - 28px));padding:22px 20px;display:flex;flex-direction:column;gap:14px;overflow:hidden;transition:transform .6s var(--ease)}
+.panel h1{margin:2px 0 0;font:300 34px/1 var(--f-display);letter-spacing:-.02em}
+.panel h1 em{font-style:italic;color:var(--accent)}
+.panel .lead{margin:0;color:#c9c4dc;font-size:13.5px}
+.tabs{display:flex;gap:6px}
+.tabs button{flex:1;height:36px;border-radius:10px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:12.5px;color:var(--dim)}
+.tabs button[aria-selected="true"]{color:#fff;border-color:var(--accent);background:rgba(255,200,97,.1)}
+.list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px;margin-right:-6px}
+.ms{position:relative;border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;background:rgba(255,255,255,.025);transition:border-color .3s,background .3s}
+.ms:hover{border-color:color-mix(in srgb,var(--c) 60%,transparent)}
+.ms.acc{border-color:var(--c);background:color-mix(in srgb,var(--c) 8%,transparent)}
+.ms .tg{display:flex;justify-content:space-between;font:500 9.5px var(--f-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--c)}
+.ms .tg span:last-child{color:var(--dim)}
+.ms h3{margin:6px 0 4px;font:400 19px/1.2 var(--f-display)}
+.ms p{margin:0;color:#b9b4cc;font-size:13px}
+.ms .row{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.ms .row button{height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:12.5px}
+.ms .row button.do{background:var(--c);color:#14110a;border-color:transparent;font-weight:600}
+.ms .row button.later{color:var(--dim)}
+.ladder{display:flex;gap:4px;margin-top:10px}
+.ladder i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.12)}
+.ladder i.on{background:var(--c)}
+.hist{font-size:13px;color:#b9b4cc}
+.hist div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist small{font:400 10px var(--f-mono);color:var(--dim);white-space:nowrap}
+.hist .d{color:var(--accent);font:500 11px var(--f-mono)}
+.note{font-size:11.5px;color:var(--dim);margin:0;border-top:1px solid var(--line);padding-top:12px}
+.toggle{display:none;position:fixed;z-index:8;left:50%;bottom:calc(env(safe-area-inset-bottom) + 14px);transform:translateX(-50%)}
+
+.modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:20px;background:rgba(8,8,12,.55);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .4s}
+.modal.on{opacity:1;pointer-events:auto}
+.modal .et-panel{width:min(460px,100%);padding:28px}
+.modal h2{margin:8px 0 6px;font:300 30px/1.1 var(--f-display)}
+.modal p{color:#c9c4dc;margin:0 0 18px;font-size:14px}
+.sl{margin:14px 0}
+.sl .h{display:flex;justify-content:space-between;font-size:13px;color:#c9c4dc;margin-bottom:6px}
+.sl .h b{font:300 22px var(--f-display);color:var(--accent)}
+.sl input{width:100%;accent-color:var(--accent)}
+.modal .acts{display:flex;justify-content:space-between;gap:10px;margin-top:20px}
+.banner{position:fixed;z-index:20;left:50%;top:20%;transform:translate(-50%,10px);opacity:0;pointer-events:none;text-align:center;transition:opacity .6s,transform .6s}
+.banner.on{opacity:1;transform:translate(-50%,0)}
+.banner small{font:500 11px var(--f-mono);letter-spacing:.3em;text-transform:uppercase;color:var(--accent)}
+.banner div{font:300 clamp(30px,4.4vw,52px)/1.05 var(--f-display);text-shadow:0 0 40px rgba(255,200,97,.6)}
+.banner div em{font-style:italic;color:var(--accent)}
+.mute{position:fixed;z-index:50;top:calc(env(safe-area-inset-top) + 14px);right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);display:grid;place-items:center;cursor:pointer}
+.mute svg{width:18px}.mute.off .w{opacity:.15}
+@media (max-width:760px){
+  .top{top:auto;bottom:calc(env(safe-area-inset-bottom) + 70px);max-width:calc(100% - 24px);gap:10px}
+  .top>span:first-child{display:none}.top .lb{width:60px}
+  .panel{top:auto;height:62svh;padding-bottom:80px;transform:translateY(calc(100% + 30px))}
+  .panel>div:first-child,.panel .lead{display:none}.panel .note{display:none}
+  .panel.on{transform:none}
+  .toggle{display:inline-flex}
+}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Mundo de hexágonos que se ilumina con tus misiones"></canvas>
+<a class="et-back" href="/" aria-label="Volver al mazo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 6l-6 6 6 6"/></svg><span>Volver al <b>mazo</b></span></a>
+<button class="mute" id="mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+<div class="top"><span>Luz del mundo</span><span class="lb"><i id="lb" style="width:0"></i></span><b id="lp">0%</b><span>Criaturas <b id="cr">0</b></span></div>
+
+<aside class="panel et-panel" id="panel">
+  <div>
+    <span class="et-kicker">VI · Activación conductual</span>
+    <h1>Misiones <em>de luz</em></h1>
+  </div>
+  <p class="lead">Este mundo está apagado. Se enciende con cosas pequeñas que hagas en tu vida real, no aquí. Primero se actúa, el ánimo llega después.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-t="hoy">Hoy</button><button role="tab" aria-selected="false" data-t="todas">Todas</button><button role="tab" aria-selected="false" data-t="diario">Diario</button>
+  </div>
+  <div class="list" id="list"></div>
+  <p class="note">Cuando aceptes una misión, cierra la pantalla y ve a hacerla. Máximo tres luces por día: lo que cuenta pasa afuera.</p>
+</aside>
+<button class="et-btn pri toggle" id="toggle" type="button">Misiones</button>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <div class="et-panel">
+    <span class="et-kicker" id="mk">Misión cumplida</span>
+    <h2 id="mt"></h2>
+    <p>Antes de encender la región: ¿cómo estaba tu ánimo antes y cómo está ahora? Es opcional, pero ver la diferencia ayuda.</p>
+    <div class="sl"><div class="h"><span>Antes</span><b id="b1">5</b></div><input type="range" id="m1" min="1" max="10" value="5"></div>
+    <div class="sl"><div class="h"><span>Ahora</span><b id="b2">6</b></div><input type="range" id="m2" min="1" max="10" value="6"></div>
+    <div class="acts"><button class="et-btn" id="mskip" type="button">Omitir</button><button class="et-btn pri" id="mok" type="button">Encender</button></div>
+  </div>
+</div>
+<div class="banner" id="banner"><small id="bk"></small><div id="bt"></div></div>
+
+<script src="/vendor/gsap.min.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { $, $$, store, makeAudio, muteButton, makeNoise, clamp, esc, fechaHoy, reduceMotion } from '/assets/et.js';
+
+/* ============ MISIONES ============ */
+const REGIONS = [
+  { id: 'plaza', name: 'La plaza', cat: 'Inicio', c: '#ffd88a', creature: 'gato' },
+  { id: 'pradera', name: 'La pradera', cat: 'Cuerpo', c: '#9be37a', creature: 'conejo', ms: [
+    ['Sal 10 minutos', 'A la puerta, al parque o a la tienda. Solo salir y respirar aire de afuera.'], ['Camina sin rumbo', 'Quince minutos sin audífonos. Fíjate en tres cosas que nunca habías notado.'], ['Estírate al sol', 'Cinco minutos de estiramientos donde te dé la luz natural.'] ] },
+  { id: 'huerto', name: 'El huerto', cat: 'Placer', c: '#ff9f7a', creature: 'colibri', ms: [
+    ['Come algo rico', 'Algo que de verdad te guste. Cómelo despacio, sin pantalla.'], ['Una canción que ames', 'Ponla en voz alta y escúchala completa, sin hacer nada más.'], ['Ducha larga y caliente', 'Sin prisa. Que sea un regalo, no un trámite.'] ] },
+  { id: 'pueblo', name: 'El pueblo', cat: 'Social', c: '#ffc861', creature: 'farolero', social: true, ms: [
+    ['Reacciona a un mensaje', 'Solo una reacción o un "jaja" a alguien. Nada más se te pide.'], ['Escribe un "hola"', 'A alguien con quien hace rato no hablas. Sin esperar nada a cambio.'], ['Manda un audio corto', 'Treinta segundos contándole a alguien algo de tu día.'], ['Llamada de cinco minutos', 'Llama a alguien de confianza. Puedes decir que solo tienes cinco minutos.'], ['Vean un rato en persona', 'Un café, una caminata, una tienda. Corto y sencillo cuenta.'] ] },
+  { id: 'montana', name: 'La montaña', cat: 'Explorar', c: '#b4a6ff', creature: 'zorro', ms: [
+    ['Ve a un lugar nuevo', 'Una calle, un café, un parque donde nunca hayas estado.'], ['Toma otra ruta', 'Hoy llega a donde vas por un camino distinto.'], ['Prueba algo por primera vez', 'Una fruta, una receta, un género de música.'] ] },
+  { id: 'bosque', name: 'El bosque', cat: 'Logro', c: '#5fd1a5', creature: 'buho', ms: [
+    ['Ordena cinco minutos', 'Un cajón, la mesa, la cama. Pon un temporizador y para cuando suene.'], ['Termina una tarea pequeña', 'Esa que llevas días aplazando y toma menos de quince minutos.'], ['Lava lo que haya', 'Los platos de hoy. Mira el antes y el después.'] ] },
+  { id: 'lago', name: 'El lago', cat: 'Calma', c: '#6fc7ff', creature: 'ballena', ms: [
+    ['Respira dos minutos', 'Inhala en cuatro, sostén en cuatro, exhala en seis. Diez veces.'], ['Mira el cielo', 'Cinco minutos mirando nubes o estrellas por una ventana o afuera.'], ['Tres cosas buenas', 'Escríbelas en papel. Pueden ser diminutas.'] ] },
+  { id: 'faro', name: 'El faro', cat: 'Crear', c: '#ff8fd0', creature: 'aves', ms: [
+    ['Dibuja algo feo', 'Diez minutos, sin juzgar. Lo importante es la mano moviéndose.'], ['Cocina algo simple', 'Unos huevos, una arepa, un té. Hecho por ti.'], ['Canta en voz alta', 'Una canción completa. Nadie tiene que oírla.'] ] },
+];
+let state = store.get('et-misiones', { done: [], social: 0, accepted: null });
+const lightOf = (id) => id === 'plaza' ? Math.min(1, .25 + state.done.length * .03) : Math.min(1, state.done.filter((d) => d.r === id).length / 3);
+const creaturesOf = (id) => id === 'plaza' ? (state.done.length ? 1 : 0) : Math.min(3, state.done.filter((d) => d.r === id).length);
+const save = () => store.set('et-misiones', state);
+
+/* ============ ESCENA ============ */
+const canvas = $('#scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(42, 1, .1, 400); cam.position.set(18, 22, 26);
+const controls = new OrbitControls(cam, canvas);
+Object.assign(controls, { enableDamping: true, dampingFactor: .06, maxPolarAngle: Math.PI * .42, minDistance: 14, maxDistance: 70, enablePan: false, autoRotate: !reduceMotion, autoRotateSpeed: .25 });
+const bgGrey = new THREE.Color('#121218'), bgWarm = new THREE.Color('#1b1430');
+scene.background = bgGrey.clone(); scene.fog = new THREE.Fog(bgGrey.clone(), 40, 110);
+const hemi = new THREE.HemisphereLight('#c9c9d6', '#1a1a20', .55); scene.add(hemi);
+const sun = new THREE.DirectionalLight('#ffffff', .9); sun.position.set(14, 30, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22 }); scene.add(sun);
+
+// Hexágonos
+const noise = makeNoise(5), HR = 1.15, RINGS = 7;
+const tiles = [];
+const hexGeo = new THREE.CylinderGeometry(HR * .96, HR * .96, 1, 6); hexGeo.translate(0, .5, 0);
+const grey = new THREE.Color();
+function axialToXZ(q, r) { return [HR * Math.sqrt(3) * (q + r / 2), HR * 1.5 * r]; }
+for (let q = -RINGS; q <= RINGS; q++) for (let r = Math.max(-RINGS, -q - RINGS); r <= Math.min(RINGS, -q + RINGS); r++) {
+  const [x, z] = axialToXZ(q, r), dist = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+  let reg; if (dist <= 1) reg = 0; else { const a = (Math.atan2(z, x) + Math.PI * 2) % (Math.PI * 2); reg = 1 + Math.min(6, Math.floor(a / (Math.PI * 2 / 7))); }
+  const R = REGIONS[reg];
+  let h = .6 + noise(x * .15, z * .15) * .8 + (dist === RINGS ? -.3 : 0);
+  if (R.id === 'montana') h += Math.max(0, (dist - 2)) * .55 + Math.random() * .6;
+  if (R.id === 'lago') h = dist > 2 && dist < 6 ? .25 : h * .7;
+  if (R.id === 'pradera') h = .55 + noise(x * .2, z * .2) * .3;
+  const mat = new THREE.MeshStandardMaterial({ color: '#3a3a42', roughness: .85, flatShading: true, emissive: new THREE.Color(R.c), emissiveIntensity: 0 });
+  const m = new THREE.Mesh(hexGeo, mat); m.position.set(x, 0, z); m.scale.y = Math.max(.2, h); m.castShadow = m.receiveShadow = true;
+  scene.add(m);
+  const isWater = R.id === 'lago' && dist > 2 && dist < 6;
+  tiles.push({ m, reg, dist, h, lit: 0, order: Math.random(), water: isWater, x, z, base: new THREE.Color(isWater ? '#3d7fb8' : R.c).lerp(new THREE.Color('#ffffff'), isWater ? 0 : .1) });
+}
+// base rocosa flotante
+const rock = new THREE.Mesh(new THREE.CylinderGeometry(HR * RINGS * 1.75, HR * 2, 9, 6, 3), new THREE.MeshStandardMaterial({ color: '#24242c', flatShading: true, roughness: 1 }));
+rock.position.y = -4.6; rock.rotation.y = Math.PI / 6; scene.add(rock);
+
+// Decoraciones por región (en gris hasta encenderse)
+const decos = [];
+function deco(mesh, reg, tint) { mesh.castShadow = true; mesh.userData = { reg, tint: new THREE.Color(tint) }; scene.add(mesh); decos.push(mesh); return mesh; }
+const topOf = (t) => t.m.scale.y;
+for (const t of tiles) {
+  const R = REGIONS[t.reg], r = Math.random();
+  if (R.id === 'bosque' && r < .75) for (let k = 0; k < 2; k++) { const c = deco(new THREE.Mesh(new THREE.ConeGeometry(.35 + Math.random() * .15, 1.2 + Math.random() * .6, 6), new THREE.MeshStandardMaterial({ color: '#555', flatShading: true })), t.reg, '#2f8a5f'); c.position.set(t.x + (Math.random() - .5) * .9, topOf(t) + .65, t.z + (Math.random() - .5) * .9); }
+  if (R.id === 'pradera' && r < .5) { const f = deco(new THREE.Mesh(new THREE.IcosahedronGeometry(.12, 0), new THREE.MeshStandardMaterial({ color: '#666', flatShading: true })), t.reg, ['#fff27a', '#ff9ad5', '#ffffff'][Math.random() * 3 | 0]); f.position.set(t.x + (Math.random() - .5), topOf(t) + .12, t.z + (Math.random() - .5)); }
+  if (R.id === 'pueblo' && r < .45 && t.dist > 1) { const hgt = .6 + Math.random() * .5, house = deco(new THREE.Mesh(new THREE.BoxGeometry(.8, hgt, .8), new THREE.MeshStandardMaterial({ color: '#5a5a62', flatShading: true })), t.reg, '#f0d9b5'); house.position.set(t.x, topOf(t) + hgt / 2, t.z); const roof = deco(new THREE.Mesh(new THREE.ConeGeometry(.66, .5, 4), new THREE.MeshStandardMaterial({ color: '#4a4a52', flatShading: true })), t.reg, '#c4553f'); roof.rotation.y = Math.PI / 4; roof.position.set(t.x, topOf(t) + hgt + .25, t.z); }
+  if (R.id === 'huerto' && r < .55) { const b = deco(new THREE.Mesh(new THREE.SphereGeometry(.28, 8, 6), new THREE.MeshStandardMaterial({ color: '#555', flatShading: true })), t.reg, '#4fae5a'); b.position.set(t.x, topOf(t) + .25, t.z); const fr = deco(new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 5), new THREE.MeshStandardMaterial({ color: '#777' })), t.reg, '#ff6a4a'); fr.position.set(t.x + .15, topOf(t) + .45, t.z + .1); }
+  if (R.id === 'montana' && r < .3 && t.dist > 3) { const s = deco(new THREE.Mesh(new THREE.ConeGeometry(.5, .5, 5), new THREE.MeshStandardMaterial({ color: '#888', flatShading: true })), t.reg, '#ffffff'); s.position.set(t.x, topOf(t) + .2, t.z); }
+}
+// Faro
+const faroTile = tiles.filter((t) => REGIONS[t.reg].id === 'faro' && t.dist === RINGS - 1).sort((a, b) => a.order - b.order)[0];
+const faroBody = deco(new THREE.Mesh(new THREE.CylinderGeometry(.35, .5, 3.2, 10), new THREE.MeshStandardMaterial({ color: '#666' })), 7, '#f4f0ea'); faroBody.position.set(faroTile.x, topOf(faroTile) + 1.6, faroTile.z);
+const faroLamp = new THREE.Mesh(new THREE.SphereGeometry(.32, 16, 12), new THREE.MeshBasicMaterial({ color: '#333' })); faroLamp.position.set(faroTile.x, topOf(faroTile) + 3.4, faroTile.z); scene.add(faroLamp);
+const faroBeam = new THREE.Mesh(new THREE.ConeGeometry(1.2, 14, 24, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd6f0', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+faroBeam.geometry.translate(0, -7, 0); faroBeam.geometry.rotateZ(Math.PI / 2); faroBeam.position.copy(faroLamp.position); scene.add(faroBeam);
+// Fogata de la plaza
+const fire = new THREE.PointLight('#ffb15a', 0, 12, 1.5); fire.position.set(0, 2, 0); scene.add(fire);
+const fireCore = new THREE.Mesh(new THREE.OctahedronGeometry(.3, 0), new THREE.MeshBasicMaterial({ color: '#444' })); fireCore.position.set(0, topOf(tiles.find((t) => t.dist === 0)) + .4, 0); scene.add(fireCore);
+
+// Luciérnagas globales
+const FF = 400, ffG = new THREE.BufferGeometry(), ffP = new Float32Array(FF * 3), ffS = new Float32Array(FF);
+for (let i = 0; i < FF; i++) { const a = Math.random() * 6.28, r = Math.random() * 14; ffP[i * 3] = Math.cos(a) * r; ffP[i * 3 + 2] = Math.sin(a) * r; ffP[i * 3 + 1] = 1 + Math.random() * 4; ffS[i] = Math.random() * 100; }
+ffG.setAttribute('position', new THREE.BufferAttribute(ffP, 3));
+const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(.3, 'rgba(255,220,140,.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const ffM = new THREE.PointsMaterial({ map: dot, size: .35, color: '#ffe0a0', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+scene.add(new THREE.Points(ffG, ffM));
+
+/* ============ CRIATURAS DE LUZ ============ */
+const creatures = [];
+const glowMat = (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.6, roughness: .4, flatShading: true });
+function build(kind, c) {
+  const g = new THREE.Group(), m = glowMat(c);
+  const add = (geo, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); g.add(o); return o; };
+  if (kind === 'conejo') { add(new THREE.SphereGeometry(.22, 8, 6), 0, .2, 0, 1, .9, 1.2); add(new THREE.SphereGeometry(.14, 8, 6), 0, .38, .2); add(new THREE.CapsuleGeometry(.04, .2, 2, 6), -.05, .58, .18); add(new THREE.CapsuleGeometry(.04, .2, 2, 6), .05, .58, .18); }
+  else if (kind === 'gato') { add(new THREE.SphereGeometry(.2, 8, 6), 0, .2, 0, 1, .9, 1.3); add(new THREE.SphereGeometry(.14, 8, 6), 0, .36, .22); add(new THREE.ConeGeometry(.05, .12, 4), -.07, .5, .22); add(new THREE.ConeGeometry(.05, .12, 4), .07, .5, .22); const tail = add(new THREE.CapsuleGeometry(.03, .3, 2, 6), 0, .35, -.28); tail.rotation.x = -.6; }
+  else if (kind === 'zorro') { add(new THREE.SphereGeometry(.2, 8, 6), 0, .25, 0, 1, .9, 1.5); add(new THREE.ConeGeometry(.15, .3, 6), 0, .35, .34).rotation.x = Math.PI / 2; add(new THREE.ConeGeometry(.05, .14, 4), -.08, .5, .25); add(new THREE.ConeGeometry(.05, .14, 4), .08, .5, .25); const t = add(new THREE.ConeGeometry(.12, .45, 6), 0, .3, -.4); t.rotation.x = -Math.PI / 2.4; }
+  else if (kind === 'buho') { add(new THREE.SphereGeometry(.2, 8, 6), 0, .25, 0, 1, 1.3, 1); add(new THREE.ConeGeometry(.04, .1, 4), -.1, .5, 0); add(new THREE.ConeGeometry(.04, .1, 4), .1, .5, 0); }
+  else if (kind === 'ballena') { add(new THREE.SphereGeometry(.4, 10, 8), 0, 0, 0, 1, .6, 2); const t = add(new THREE.ConeGeometry(.25, .4, 4), 0, 0, -.9); t.rotation.x = -Math.PI / 2; t.scale.set(1.6, .3, 1); }
+  else if (kind === 'colibri') { add(new THREE.SphereGeometry(.1, 8, 6), 0, 0, 0, 1, 1, 1.6); add(new THREE.ConeGeometry(.015, .2, 4), 0, 0, .25).rotation.x = Math.PI / 2; const w1 = add(new THREE.BoxGeometry(.3, .01, .1), .16, .03, 0); const w2 = add(new THREE.BoxGeometry(.3, .01, .1), -.16, .03, 0); g.userData.wings = [w1, w2]; }
+  else if (kind === 'aves') { for (let i = 0; i < 3; i++) { const b = add(new THREE.ConeGeometry(.08, .3, 3), i * .4 - .4, Math.abs(i - 1) * -.15, -Math.abs(i - 1) * .3); b.rotation.x = Math.PI / 2; } }
+  else if (kind === 'farolero') { add(new THREE.CapsuleGeometry(.1, .25, 2, 6), 0, .3, 0); add(new THREE.SphereGeometry(.09, 8, 6), 0, .58, 0); const l = add(new THREE.OctahedronGeometry(.08), .18, .45, .05); l.material = glowMat('#fff2c0'); const pl = new THREE.PointLight(c, 1.5, 3); pl.position.set(.18, .45, .05); g.add(pl); }
+  return g;
+}
+function spawnCreature(reg, idx, instant) {
+  const R = REGIONS[reg], cand = tiles.filter((t) => t.reg === reg && !t.water && t.dist > (reg ? 2 : -1)).sort((a, b) => a.order - b.order);
+  const lakeT = tiles.filter((t) => t.reg === reg && t.water);
+  const t = R.id === 'lago' ? lakeT[(idx * 7) % lakeT.length] : cand[(idx * 5) % cand.length]; if (!t) return;
+  const g = build(R.creature, R.c); const baseY = R.id === 'ballena' || R.creature === 'ballena' ? .2 : topOf(t);
+  g.position.set(t.x, baseY, t.z); g.userData = { kind: R.creature, home: new THREE.Vector3(t.x, baseY, t.z), seed: Math.random() * 100, wings: g.userData.wings };
+  scene.add(g); creatures.push(g);
+  if (!instant) { g.scale.setScalar(.01); gsap.to(g.scale, { x: 1, y: 1, z: 1, duration: 1.6, ease: 'elastic.out(1,.5)' }); sparkle(g.position); }
+}
+// Destellos
+const sparks = [];
+function sparkle(p) { for (let i = 0; i < 40; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: '#ffe6a8', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.copy(p).add(new THREE.Vector3(0, .5, 0)); s.scale.setScalar(.3); s.userData.v = new THREE.Vector3((Math.random() - .5) * .12, Math.random() * .15, (Math.random() - .5) * .12); s.userData.l = 1; scene.add(s); sparks.push(s); } }
+
+/* ============ ENCENDER ============ */
+const tmpC = new THREE.Color();
+function applyLight(reg, instant) {
+  const target = lightOf(REGIONS[reg].id);
+  const ts = tiles.filter((t) => t.reg === reg).sort((a, b) => (a.dist - b.dist) + (a.order - b.order) * .8);
+  const n = Math.round(ts.length * (reg === 0 ? 1 : target));
+  ts.forEach((t, i) => { const on = i < n ? (reg === 0 ? target : 1) : 0; if (on === t.lit) return; if (instant) t.lit = on; else gsap.to(t, { lit: on, duration: 1.2, delay: i * .045, ease: 'power2.out' }); });
+  decos.filter((d) => d.userData.reg === reg).forEach((d, i) => { const k = { v: d.userData.v || 0 }; const to = target >= .66 ? 1 : target * .9; if (instant) d.userData.v = to; else gsap.to(d.userData, { v: to, duration: 1.4, delay: .4 + i * .02 }); });
+}
+function paintTiles() {
+  for (const t of tiles) {
+    const g = t.water ? .1 : .1 + (t.h * .03); grey.setRGB(g, g, g * 1.05);
+    t.m.material.color.copy(grey).lerp(t.base, t.lit); t.m.material.emissiveIntensity = t.lit * (t.water ? .35 : .12);
+  }
+  for (const d of decos) { const v = d.userData.v || 0; d.material.color.setRGB(.18, .18, .2).lerp(d.userData.tint, v); d.material.emissive = d.material.emissive || new THREE.Color(); d.material.emissive.copy(d.userData.tint); d.material.emissiveIntensity = v * .15; }
+}
+function globalLight() { const tot = REGIONS.slice(1).reduce((a, r) => a + lightOf(r.id), 0) / 7; return tot; }
+function refreshWorld(instant) {
+  REGIONS.forEach((_, i) => applyLight(i, instant));
+  const gl = globalLight();
+  $('#lb').style.width = Math.round(gl * 100) + '%'; $('#lp').textContent = Math.round(gl * 100) + '%';
+  const total = REGIONS.reduce((a, r) => a + creaturesOf(r.id), 0); $('#cr').textContent = total;
+  REGIONS.forEach((r, i) => { const have = creatures.filter((c) => c.userData.kind === r.creature).length, want = creaturesOf(r.id); for (let k = have; k < want; k++) spawnCreature(i, k, instant); });
+  const k = { v: gl };
+  gsap.to(world, { glow: gl, duration: instant ? 0 : 3 });
+}
+const world = { glow: 0 };
+
+/* ============ UI ============ */
+let tab = 'hoy';
+const R_BY = Object.fromEntries(REGIONS.map((r, i) => [r.id, i]));
+function missionsFor(r) { if (r.social) { const lv = Math.min(r.ms.length - 1, state.social); return [[...r.ms[lv], lv]]; } return r.ms.map((m) => [...m, null]); }
+function todayPicks() {
+  const day = Math.floor(Date.now() / 864e5), regs = REGIONS.slice(1);
+  const order = regs.map((r, i) => [r, ((i * 7919 + day * 104729) % 97)]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+  const picks = order.slice(0, 3); if (!picks.find((r) => r.social)) picks[2] = REGIONS[R_BY.pueblo];
+  return picks.map((r) => { const ms = missionsFor(r); const m = ms[(day + r.id.length) % ms.length]; return { r, m }; });
+}
+function card({ r, m }) {
+  const [t, d, lv] = m, acc = state.accepted && state.accepted.t === t, hecha = doneToday().some((x) => x.t === t);
+  const ladder = r.social ? `<div class="ladder">${r.ms.map((_, i) => `<i class="${i <= state.social ? 'on' : ''}"></i>`).join('')}</div>` : '';
+  return `<div class="ms ${acc ? 'acc' : ''}" style="--c:${r.c}" data-r="${r.id}" data-t="${esc(t)}">
+    <div class="tg"><span>${r.cat} · ${r.name}</span><span>${r.social ? 'Escalón ' + (lv + 1) + ' de ' + r.ms.length : lightOf(r.id) >= 1 ? 'Región encendida' : ''}</span></div>
+    <h3>${esc(t)}</h3><p>${esc(d)}</p>${ladder}
+    <div class="row">${hecha ? '<button disabled class="later">Hecha hoy</button>' : acc ? `<button class="do" data-a="done">Ya la hice</button><button data-a="cancel" class="later">Hoy no</button>` : `<button class="do" data-a="accept">Voy a hacerla</button><button data-a="done">Ya la hice</button>`}${r.social && state.social > 0 && !acc ? '<button data-a="easier" class="later">Muy difícil hoy</button>' : ''}</div></div>`;
+}
+function render() {
+  const L = $('#list');
+  if (tab === 'hoy') L.innerHTML = todayPicks().map(card).join('');
+  else if (tab === 'todas') L.innerHTML = REGIONS.slice(1).flatMap((r) => missionsFor(r).map((m) => card({ r, m }))).join('');
+  else L.innerHTML = state.done.length ? '<div class="hist">' + state.done.slice().reverse().map((d) => { const r = REGIONS[R_BY[d.r]]; const delta = d.a != null ? (d.b - d.a) : null; return `<div><span><small>${esc(d.f)}</small><br>${esc(d.t)}</span><span class="d">${delta == null ? '' : (delta > 0 ? '+' : '') + delta + ' ánimo'}</span></div>`; }).join('') + '</div>' + moodSummary() : '<p class="lead">Aún no hay misiones cumplidas. La primera siempre es la más difícil; elige la más pequeña.</p>';
+  $$('.ms button', L).forEach((b) => b.onclick = () => act(b.closest('.ms'), b.dataset.a));
+}
+function moodSummary() { const ds = state.done.filter((d) => d.a != null); if (ds.length < 2) return ''; const avg = ds.reduce((s, d) => s + (d.b - d.a), 0) / ds.length; return `<p class="lead" style="margin-top:14px">En promedio, tu ánimo cambió <b style="color:var(--accent)">${avg > 0 ? '+' : ''}${avg.toFixed(1)}</b> puntos después de una misión.</p>`; }
+$$('.tabs button').forEach((b) => b.onclick = () => { tab = b.dataset.t; $$('.tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b))); render(); });
+
+let pending = null;
+const hoy = () => fechaHoy();
+const doneToday = () => state.done.filter((d) => d.f === hoy());
+const LIMITE = 3;
+function act(el, a) {
+  audio.init(); const r = REGIONS[R_BY[el.dataset.r]], t = el.dataset.t;
+  if (a === 'accept') { state.accepted = { r: r.id, t }; save(); render(); banner('Misión aceptada', `Ve a hacerla. <em>Aquí te espero.</em>`); flyTo(R_BY[r.id]); }
+  else if (a === 'cancel') { state.accepted = null; save(); render(); }
+  else if (a === 'easier') { state.social = Math.max(0, state.social - 1); save(); render(); }
+  else if (a === 'done') {
+    if (doneToday().some((d) => d.t === t)) { banner('Ya cuenta', 'Esta misión ya <em>encendió su luz</em> hoy.'); return; }
+    if (doneToday().length >= LIMITE) { banner('Por hoy es suficiente', 'El mundo <em>guarda tu luz</em>. Mañana hay más.'); return; }
+    pending = { r, t }; $('#mt').textContent = t; $('#modal').classList.add('on'); setTimeout(() => $('#mok').focus(), 50);
+  }
+}
+$('#m1').oninput = (e) => $('#b1').textContent = e.target.value; $('#m2').oninput = (e) => $('#b2').textContent = e.target.value;
+function complete(withMood) {
+  $('#modal').classList.remove('on'); if (!pending) return; const { r, t } = pending; pending = null;
+  const rec = { r: r.id, t, f: fechaHoy() }; if (withMood) { rec.a = +$('#m1').value; rec.b = +$('#m2').value; }
+  state.done.push(rec); if (r.social && state.social < r.ms.length - 1) state.social++; if (state.accepted?.t === t) state.accepted = null; save();
+  const reg = R_BY[r.id]; flyTo(reg); setTimeout(() => { refreshWorld(false); lightSound(); }, 900);
+  const cr = creaturesOf(r.id); banner(r.name, lightOf(r.id) >= 1 ? `La región está <em>completamente encendida</em>` : `Una nueva <em>luz</em> llegó al mundo`);
+  render();
+}
+$('#mok').onclick = () => complete(true); $('#mskip').onclick = () => complete(false);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#modal').classList.contains('on')) { pending = null; $('#modal').classList.remove('on'); } });
+let bt = 0; function banner(k, html) { $('#bk').textContent = k; $('#bt').innerHTML = html; $('#banner').classList.add('on'); clearTimeout(bt); bt = setTimeout(() => $('#banner').classList.remove('on'), 3600); }
+function flyTo(reg) {
+  const ts = tiles.filter((t) => t.reg === reg); const cx = ts.reduce((a, t) => a + t.x, 0) / ts.length, cz = ts.reduce((a, t) => a + t.z, 0) / ts.length;
+  controls.autoRotate = false; gsap.to(controls.target, { x: cx * .6, y: 1, z: cz * .6, duration: 1.6, ease: 'power3.inOut' });
+  const dir = new THREE.Vector3(cx, 0, cz).normalize(); const far = innerWidth / innerHeight < .8 ? 1.6 : 1; gsap.to(cam.position, { x: (dir.x * 26 + 4) * far, y: 18 * far, z: (dir.z * 26 + 4) * far, duration: reduceMotion ? .01 : 1.8, ease: 'power3.inOut', onComplete: () => setTimeout(() => controls.autoRotate = !reduceMotion, 6000) });
+}
+$('#toggle').onclick = () => $('#panel').classList.toggle('on');
+
+/* ============ AUDIO ============ */
+const audio = makeAudio(); muteButton(audio, $('#mute'));
+function lightSound() { const pent = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66]; for (let i = 0; i < 7; i++) audio.tone(pent[i], { vol: .05, dur: 2.4, when: i * .12, type: i % 2 ? 'triangle' : 'sine' }); }
+audio.onReady((ac) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 130.81; g.gain.value = .025; o.connect(g); g.connect(audio.verb); o.start(); });
+
+/* ============ POSTPROCESO Y BUCLE ============ */
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .6, .5, .75); composer.addPass(bloom); composer.addPass(new OutputPass());
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); cam.aspect = w / h; cam.fov = cam.aspect < .8 ? 58 : 42; cam.updateProjectionMatrix(); controls.target.x = w > 760 ? -4 : 0; controls.target.y = cam.aspect < .8 ? -4 : 0; if (cam.aspect < .8 && cam.position.length() < 40) cam.position.multiplyScalar(1.5); controls.maxDistance = cam.aspect < .8 ? 100 : 70; }
+addEventListener('resize', resize); resize();
+refreshWorld(true); render();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const t = clock.getElapsedTime(), gl = world.glow;
+  paintTiles();
+  scene.background.copy(bgGrey).lerp(bgWarm, gl); scene.fog.color.copy(scene.background);
+  hemi.color.setRGB(.79, .79, .84).lerp(tmpC.set('#ffd9b0'), gl); hemi.intensity = .35 + gl * .5; sun.intensity = .55 + gl * .6; sun.color.set('#ffffff').lerp(tmpC.set('#ffcf9a'), gl);
+  ffM.opacity = Math.min(1, gl * 1.6);
+  const p = ffG.attributes.position; for (let i = 0; i < FF; i++) { const s = ffS[i]; p.setY(i, 1.2 + Math.sin(t * .7 + s) * .8 + (s % 3)); p.setX(i, p.getX(i) + Math.sin(t * .4 + s) * .004); } p.needsUpdate = true;
+  const pl = lightOf('plaza'); fire.intensity = pl * 6 * (.85 + .15 * Math.sin(t * 9) * Math.sin(t * 5.3)); fireCore.material.color.setRGB(.27, .27, .27).lerp(tmpC.set('#ffb35a'), pl); fireCore.rotation.y = t;
+  const fl = lightOf('faro'); faroLamp.material.color.setRGB(.2, .2, .2).lerp(tmpC.set('#fff0f8'), fl); faroBeam.material.opacity = fl >= 1 ? .14 : 0; faroBeam.rotation.y = t * .6;
+  for (const c of creatures) {
+    const u = c.userData, s = u.seed;
+    if (u.kind === 'conejo' || u.kind === 'gato') { c.position.y = u.home.y + Math.abs(Math.sin(t * 2.2 + s)) * .35; c.rotation.y = Math.sin(t * .3 + s) * 2; c.position.x = u.home.x + Math.sin(t * .3 + s) * .5; }
+    else if (u.kind === 'zorro') { c.position.x = u.home.x + Math.sin(t * .25 + s) * .8; c.position.z = u.home.z + Math.cos(t * .25 + s) * .8; c.rotation.y = -t * .25 - s + Math.PI; }
+    else if (u.kind === 'buho') { c.position.y = u.home.y + 1.4 + Math.sin(t + s) * .08; c.rotation.y = Math.sin(t * .5 + s) * 1.2; }
+    else if (u.kind === 'ballena') { const k = (t * .25 + s) % (Math.PI * 2); c.position.y = .1 + Math.max(-.4, Math.sin(k) * 1.4); c.rotation.x = -Math.cos(k) * .6; c.position.x = u.home.x + Math.cos(t * .1 + s) * 1.5; c.position.z = u.home.z + Math.sin(t * .1 + s) * 1.5; c.rotation.y = t * .1 + s; }
+    else if (u.kind === 'colibri') { c.position.set(u.home.x + Math.sin(t * .9 + s) * .8, u.home.y + 1 + Math.sin(t * 2 + s) * .3, u.home.z + Math.cos(t * .7 + s) * .8); if (u.wings) { u.wings[0].rotation.z = Math.sin(t * 60) * .8; u.wings[1].rotation.z = -Math.sin(t * 60) * .8; } }
+    else if (u.kind === 'aves') { const a = t * .3 + s; c.position.set(Math.cos(a) * 9, 6 + Math.sin(t + s), Math.sin(a) * 9); c.rotation.y = -a; }
+    else if (u.kind === 'farolero') { c.position.x = u.home.x + Math.sin(t * .2 + s) * .5; c.position.z = u.home.z + Math.cos(t * .2 + s) * .5; }
+  }
+  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.position.add(s.userData.v); s.userData.v.y -= .004; s.userData.l -= .015; s.material.opacity = s.userData.l; if (s.userData.l <= 0) { scene.remove(s); sparks.splice(i, 1); } }
+  controls.update(); composer.render();
+});
+</script>
+</body>
+</html>

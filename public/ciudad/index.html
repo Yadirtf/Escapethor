@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ciudad mental — EscapeThor</title>
+<meta name="theme-color" content="#0a0418">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=JetBrains+Mono:wght@400;500&family=Sora:wght@300;400;500;600&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/base.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<style>
+/* IDEA: noche de neón sobre una isla. Cada pensamiento es un edificio cuya luz es su poder.
+   Defusión = jugar con ellos: cambiarles la voz, ponerles "tengo el pensamiento de que…", llevarlos al agua. */
+:root{--accent:#ff6fd8;--cyan:#6fe6ff}
+html,body{height:100%;overflow:hidden;background:#0a0418}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none}
+.lbl{max-width:230px;font:500 13px var(--f-ui);color:#fff;padding:6px 12px;border-radius:999px;background:rgba(10,4,24,.72);border:1px solid color-mix(in srgb,var(--c) 70%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--c) 45%,transparent);white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis;transform:translateY(-14px);transition:opacity .4s, transform .4s;pointer-events:auto;cursor:pointer}
+.lbl small{display:block;font:400 9.5px var(--f-mono);letter-spacing:.14em;color:color-mix(in srgb,var(--c) 85%,white);text-transform:uppercase;margin-bottom:2px}
+.lbl.sel{transform:translateY(-14px) scale(1.08);background:rgba(30,10,50,.9)}
+.lbl.v-pato{font-family:Caveat,cursive;font-size:20px;color:#ffe066;animation:wob .5s ease-in-out infinite alternate}
+.lbl.v-bolero{font-family:var(--f-display);font-style:italic;color:#ffc6a8}
+.lbl.v-locutor{font-family:VT323,monospace;font-size:19px;letter-spacing:.04em;color:#b8ffcf}
+.lbl.v-robot{font-family:VT323,monospace;font-size:18px;color:#9ff3ff;letter-spacing:.18em}
+.lbl.v-ardilla{font-size:11px;letter-spacing:.06em;animation:wob .18s linear infinite alternate}
+.lbl.v-lenta{letter-spacing:.3em;font-weight:300;opacity:.75}
+@keyframes wob{from{rotate:-3deg}to{rotate:3deg}}
+
+.intro{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at center,rgba(10,4,24,.35),rgba(10,4,24,.85));transition:opacity 1s}
+.intro.hide{opacity:0;pointer-events:none}
+.intro .et-panel{max-width:560px;padding:32px}
+.intro h1{margin:10px 0 8px;font:300 clamp(42px,6.4vw,64px)/1 var(--f-display);letter-spacing:-.03em}
+.intro h1 em{font-style:italic;background:linear-gradient(90deg,var(--accent),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.intro p{color:#cfc5e6;margin:0 0 14px;font-size:15px}
+.intro ul{margin:0 0 22px;padding:0;list-style:none;display:grid;gap:8px;font-size:14px;color:#cfc5e6}
+.intro li{padding-left:22px;position:relative}.intro li::before{content:"";position:absolute;left:0;top:.55em;width:10px;height:2px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+
+.dock{position:fixed;z-index:8;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);width:min(640px,calc(100% - 24px))}
+.dock form{display:flex;gap:8px;padding:6px;border-radius:999px;background:rgba(14,6,30,.75);border:1px solid rgba(255,111,216,.3);backdrop-filter:blur(14px);box-shadow:0 0 30px rgba(255,111,216,.15)}
+.dock input{flex:1;text-overflow:ellipsis;border:0;background:transparent;outline:none;padding:0 16px;height:46px;font-size:16px;min-width:0}
+.dock input::placeholder{color:#9a8cbc}
+.dock .et-btn{height:46px}
+.sugg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.sugg button{height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(14,6,30,.6);backdrop-filter:blur(8px);font-size:12px;color:#d9cff0;cursor:pointer}
+.sugg button:hover{border-color:var(--accent)}
+
+.side{position:fixed;z-index:9;top:calc(env(safe-area-inset-top) + 70px);right:14px;width:min(340px,calc(100% - 28px));padding:22px;transform:translateX(calc(100% + 30px));transition:transform .6s var(--ease)}
+.side.on{transform:none}
+.side .x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:transparent;cursor:pointer;display:grid;place-items:center}
+.side h2{margin:8px 34px 14px 0;font:400 23px/1.2 var(--f-display);overflow-wrap:anywhere}
+.meter{display:flex;justify-content:space-between;font:500 10.5px var(--f-mono);letter-spacing:.14em;color:var(--dim);text-transform:uppercase;margin-bottom:6px}
+.bar{height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:18px}
+.bar i{display:block;height:100%;width:50%;background:linear-gradient(90deg,var(--cyan),var(--accent));box-shadow:0 0 12px var(--accent);transition:width .8s var(--ease)}
+.side h3{margin:0 0 8px;font:500 10.5px var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+.voices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:16px}
+.voices button,.acts button{border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:12px;padding:10px 6px;cursor:pointer;font-size:12.5px;line-height:1.2;transition:border-color .2s,background .2s}
+.voices button:hover,.acts button:hover{border-color:var(--accent);background:rgba(255,111,216,.08)}
+.voices button svg{display:block;width:22px;height:22px;margin:0 auto 6px;color:var(--cyan)}
+.acts{display:grid;gap:6px}
+.acts button{text-align:left;padding:12px 14px;font-size:13.5px}
+.acts button b{display:block;font-weight:500}
+.acts button span{font-size:12px;color:var(--dim)}
+.side .tip{margin:14px 0 0;font-size:12px;color:var(--dim)}
+
+.stats{position:fixed;z-index:7;top:calc(env(safe-area-inset-top) + 14px);left:50%;transform:translateX(-50%);display:flex;gap:18px;padding:8px 18px;border-radius:999px;background:rgba(14,6,30,.6);border:1px solid var(--line);backdrop-filter:blur(10px);font:500 10.5px var(--f-mono);letter-spacing:.14em;color:var(--dim);text-transform:uppercase;white-space:nowrap}
+.stats b{color:#fff;font-size:13px;margin-left:6px}
+.toast{position:fixed;z-index:30;left:50%;top:22%;transform:translate(-50%,10px);opacity:0;pointer-events:none;font:300 clamp(22px,3vw,34px) var(--f-display);font-style:italic;text-align:center;text-shadow:0 0 30px var(--accent);transition:opacity .5s,transform .5s;max-width:min(680px,90vw)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.mute{position:fixed;z-index:50;top:calc(env(safe-area-inset-top) + 14px);right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);display:grid;place-items:center;cursor:pointer}
+.mute svg{width:18px}.mute.off .w{opacity:.15}
+.river{position:fixed;z-index:7;left:16px;top:calc(env(safe-area-inset-top) + 66px);font:500 10.5px var(--f-mono);letter-spacing:.12em;color:var(--dim);text-transform:uppercase;max-width:220px}
+.river b{color:var(--cyan)}
+@media (max-width:720px){.dock input{font-size:15px;padding:0 12px}.stats{display:none}.side{top:auto;bottom:calc(env(safe-area-inset-bottom) + 76px);max-height:44svh;overflow:auto;padding:16px;transform:translateY(calc(100% + 120px))}.side.on{transform:none}.side h2{font-size:19px;margin-bottom:8px}.side .tip{display:none}.voices{display:flex;overflow-x:auto;gap:6px}.voices button{flex:none;width:84px}.acts{grid-template-columns:repeat(3,1fr)}.acts button{padding:10px;font-size:12px}.acts button span{display:none}.river{display:none}.dock .et-btn{padding:0 16px}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Ciudad nocturna en 3D con tus pensamientos como edificios"></canvas>
+<div id="labels"></div>
+<a class="et-back" href="/" aria-label="Volver al mazo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 6l-6 6 6 6"/></svg><span>Volver al <b>mazo</b></span></a>
+<button class="mute" id="mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+<div class="stats" id="stats"><span>Edificios<b id="sN">0</b></span><span>Poder total<b id="sP">0%</b></span><span>Dejados ir<b id="sR">0</b></span></div>
+<div class="river" id="river"></div>
+
+<div class="intro" id="intro">
+  <div class="et-panel">
+    <span class="et-kicker">V · Defusión cognitiva, terapia ACT</span>
+    <h1>Ciudad <em>mental</em></h1>
+    <p>Tus pensamientos se vuelven edificios iluminados. Los que más repites, más crecen. Pero tienes pensamientos: no eres tus pensamientos.</p>
+    <ul>
+      <li>Escribe un pensamiento que se repite. Si lo escribes otra vez, el edificio crece.</li>
+      <li>Tócalo para cambiarle la voz: que lo diga un pato o lo cante un bolero.</li>
+      <li>Arrástralo hasta el agua y mira cómo se aleja flotando.</li>
+    </ul>
+    <button class="et-btn pri" id="enter" type="button">Entrar a la ciudad</button>
+  </div>
+</div>
+
+<aside class="side et-panel" id="side" aria-label="Pensamiento seleccionado">
+  <button class="x" id="sx" aria-label="Cerrar"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.5"><path d="M1 1l12 12M13 1 1 13"/></svg></button>
+  <span class="et-kicker" id="sk">Pensamiento</span>
+  <h2 id="st"></h2>
+  <div class="meter"><span>Poder</span><span id="sp" aria-live="polite">100%</span></div>
+  <div class="bar"><i id="sb"></i></div>
+  <h3>Cámbiale la voz</h3>
+  <div class="voices" id="voices"></div>
+  <h3>Míralo desde fuera</h3>
+  <div class="acts">
+    <button id="aPre" type="button"><b>Tengo el pensamiento de que…</b><span>Ponle un marco: es un pensamiento, no un hecho.</span></button>
+    <button id="aThanks" type="button"><b>Gracias, mente</b><span>Agradécele el intento de protegerte, y sigue.</span></button>
+    <button id="aRiver" type="button"><b>Llevarlo al agua</b><span>Déjalo ir río abajo. También puedes arrastrarlo.</span></button>
+  </div>
+  <p class="tip">No se trata de borrarlo ni de discutir con él, sino de verlo como lo que es: palabras que pasan.</p>
+</aside>
+
+<div class="dock" id="dock" hidden>
+  <div class="sugg" id="sugg"></div>
+  <form id="form" autocomplete="off"><input id="txt" maxlength="90" placeholder="Un pensamiento que se repite" aria-label="Pensamiento"><button class="et-btn pri" type="submit">Construir</button></form>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="/vendor/gsap.min.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { $, $$, store, makeAudio, muteButton, clamp, sleep, esc, reduceMotion } from '/assets/et.js';
+
+/* ============ ESCENA ============ */
+const canvas = $('#scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
+const labelR = new CSS2DRenderer({ element: $('#labels') });
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#0a0418'); scene.fog = new THREE.FogExp2('#140726', .012);
+const cam = new THREE.PerspectiveCamera(50, 1, .1, 800); cam.position.set(46, 38, 58);
+const controls = new OrbitControls(cam, canvas);
+Object.assign(controls, { enableDamping: true, dampingFactor: .06, maxPolarAngle: Math.PI * .44, minDistance: 18, maxDistance: 140, autoRotate: !reduceMotion, autoRotateSpeed: .35, enablePan: false });
+controls.target.set(0, 4, 0);
+scene.add(new THREE.HemisphereLight('#6a4cff', '#1a0820', .6));
+const moon = new THREE.DirectionalLight('#9fb8ff', .5); moon.position.set(-40, 60, -30); scene.add(moon);
+
+const EDGE = 36; // radio de la isla
+// Isla
+const island = new THREE.Mesh(new THREE.CylinderGeometry(EDGE, EDGE + 1.5, 3, 96), new THREE.MeshStandardMaterial({ color: '#120a22', roughness: .9 }));
+island.position.y = -1.5; scene.add(island);
+// Calles: cuadrícula luminosa en un shader
+const streets = new THREE.Mesh(new THREE.CircleGeometry(EDGE, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  uniforms: { t: { value: 0 } }, transparent: true,
+  vertexShader: `varying vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `uniform float t;varying vec2 vP;void main(){vec2 g=abs(fract(vP/6.)-.5);float l=smoothstep(.47,.5,max(g.x,g.y));
+    float r=length(vP);float pulse=.5+.5*sin(r*.5-t*1.5);vec3 c=mix(vec3(.25,.08,.45),vec3(1.,.35,.85),pulse*.5);
+    float rim=smoothstep(${(EDGE - 1.6).toFixed(1)},${EDGE.toFixed(1)},r);gl_FragColor=vec4(c*l*.9+vec3(.43,.9,1.)*rim*1.6,l*.85+rim);}`,
+}));
+streets.position.y = .02; scene.add(streets);
+// Agua alrededor
+const water = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  uniforms: { t: { value: 0 } },
+  vertexShader: `varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader: `uniform float t;varying vec3 vW;void main(){float r=length(vW.xz);float w=sin(vW.x*.35+t*.8)*sin(vW.z*.31-t*.6)+sin(r*.6-t*1.2)*.5;
+    vec3 c=vec3(.03,.015,.08)+vec3(.07,.025,.14)*smoothstep(.8,1.4,w)*smoothstep(160.,40.,r);c+=vec3(.2,.5,.7)*smoothstep(${(EDGE + 6).toFixed(1)},${EDGE.toFixed(1)},r)*.25;gl_FragColor=vec4(c,1.);}`,
+}));
+water.position.y = -1.2; scene.add(water);
+
+// Shader de ventanas compartido
+const winVS = `attribute float aSeed;attribute vec3 aColor;attribute float aPow;varying vec3 vL;varying vec3 vN;varying float vSeed;varying vec3 vCol;varying float vPow;varying vec3 vW;
+uniform float uSeed;uniform vec3 uColor;uniform float uPow;uniform float uUni;
+void main(){vL=position;vN=normal;vSeed=mix(aSeed,uSeed,uUni);vCol=mix(aColor,uColor,uUni);vPow=mix(aPow,uPow,uUni);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const winFS = `uniform float t;uniform float uH;uniform float uUniB;varying vec3 vL;varying vec3 vN;varying float vSeed;varying vec3 vCol;varying float vPow;varying vec3 vW;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){vec3 base=vec3(.05,.025,.1);
+  if(abs(vN.y)>.5){gl_FragColor=vec4(base*1.4+vCol*.04*vPow,1.);return;}
+  float u=abs(vN.x)>.5?vW.z:vW.x;vec2 cell=vec2(u/.7,vW.y/.9);vec2 f=fract(cell);vec2 id=floor(cell);
+  float win=step(.18,f.x)*step(f.x,.82)*step(.2,f.y)*step(f.y,.75);float on=step(.45-vPow*.35,h(id+vSeed*7.));
+  float fl=.85+.15*sin(t*3.+h(id)*40.);float top=smoothstep(0.,1.,vW.y/max(uH,1.));
+  vec3 c=base+vCol*win*on*fl*(.35+1.4*vPow)*(.6+.4*top)*(1.+uUniB*1.2);
+  gl_FragColor=vec4(c,1.);}`;
+const fillerMat = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, uH: { value: 12 }, uSeed: { value: 0 }, uColor: { value: new THREE.Color() }, uPow: { value: 0 }, uUni: { value: 0 }, uUniB: { value: 0 } }, vertexShader: winVS, fragmentShader: winFS });
+
+// Ciudad de relleno (edificios que no son pensamientos): una sola geometría
+const SLOTS = [];
+{
+  const pos = [], nor = [], idx = [], seed = [], col = [], pw = []; let vo = 0;
+  const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, .5, 0);
+  const bp = box.attributes.position.array, bn = box.attributes.normal.array, bi = box.index.array;
+  const pal = [new THREE.Color('#ff6fd8'), new THREE.Color('#6fe6ff'), new THREE.Color('#9d7bff'), new THREE.Color('#ffb36f')];
+  for (let gx = -6; gx <= 6; gx++) for (let gz = -6; gz <= 6; gz++) {
+    const cx = gx * 6, cz = gz * 6, r = Math.hypot(cx, cz); if (r > EDGE - 4) continue;
+    if (r < 22 && (gx + gz) % 2 === 0) { SLOTS.push(new THREE.Vector3(cx, 0, cz)); continue; } // lotes reservados para tus pensamientos
+    for (let k = 0; k < 2; k++) {
+      const w = 1.4 + Math.random() * 1.6, d = 1.4 + Math.random() * 1.6, hgt = (2 + Math.random() * 7) * (1.4 - r / EDGE), ox = (k ? 1.4 : -1.4) + (Math.random() - .5) * .6, oz = (Math.random() - .5) * 2.4;
+      const c = pal[Math.random() * 4 | 0], s = Math.random() * 100, p = .04 + Math.random() * .14;
+      for (let i = 0; i < bp.length; i += 3) { pos.push(cx + ox + bp[i] * w, bp[i + 1] * hgt, cz + oz + bp[i + 2] * d); nor.push(bn[i], bn[i + 1], bn[i + 2]); seed.push(s); col.push(c.r, c.g, c.b); pw.push(p); }
+      for (const i of bi) idx.push(i + vo); vo += bp.length / 3;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1)); g.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aPow', new THREE.Float32BufferAttribute(pw, 1)); g.setIndex(idx);
+  scene.add(new THREE.Mesh(g, fillerMat));
+  // reparte los lotes alternando direcciones para que las etiquetas no se amontonen
+  const byAng = SLOTS.slice().sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x)), out = [], step = 5;
+  for (let o = 0; o < step; o++) for (let i = o; i < byAng.length; i += step) out.push(byAng[i]);
+  SLOTS.length = 0; SLOTS.push(...out.sort((a, b) => (Math.round(a.length() / 9) - Math.round(b.length() / 9)) || 0));
+}
+// Partículas flotantes
+{
+  const N = 900, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { p[i * 3] = (Math.random() - .5) * 140; p[i * 3 + 1] = Math.random() * 50; p[i * 3 + 2] = (Math.random() - .5) * 140; }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#c79bff', size: .18, transparent: true, opacity: .7, depthWrite: false, blending: THREE.AdditiveBlending })));
+}
+
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .85, .45, .5); composer.addPass(bloom); composer.addPass(new OutputPass());
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); labelR.setSize(w, h); cam.aspect = w / h; cam.fov = cam.aspect < .8 ? 68 : 50; controls.maxDistance = cam.aspect < .8 ? 190 : 140; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+/* ============ PENSAMIENTOS ============ */
+const NEON = ['#ff6fd8', '#6fe6ff', '#b18cff', '#ffb36f', '#7dffb2', '#ff7a7a'];
+const VOICE_COL = { pato: '#ffe066', bolero: '#ff9a7a', locutor: '#9dffbf', robot: '#8ff0ff', ardilla: '#ffb3f0', lenta: '#a8a0ff' };
+let thoughts = store.get('et-ciudad', []);
+let released = store.get('et-ciudad-rio', []);
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ ]/g, '').replace(/\s+/g, ' ').trim();
+const save = () => { store.set('et-ciudad', thoughts.map(({ id, text, count, power, prefix, voice, color, slot }) => ({ id, text, count, power, prefix, voice, color, slot }))); store.set('et-ciudad-rio', released.slice(-40)); };
+const heightOf = (th) => Math.min(34, 5 + th.count * 3.2) * (.3 + .7 * th.power);
+
+function makeBuilding(th) {
+  const c = new THREE.Color(th.voice ? VOICE_COL[th.voice] : th.color);
+  const mat = new THREE.ShaderMaterial({ uniforms: { t: fillerMat.uniforms.t, uH: { value: 10 }, uSeed: { value: Math.random() * 100 }, uColor: { value: c }, uPow: { value: th.power }, uUni: { value: 1 }, uUniB: { value: 1 } }, vertexShader: winVS, fragmentShader: winFS });
+  const geo = new THREE.BoxGeometry(3.6, 1, 3.6); geo.translate(0, .5, 0);
+  const n = geo.attributes.position.count; geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(new Float32Array(n), 1)); geo.setAttribute('aColor', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('aPow', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
+  const mesh = new THREE.Mesh(geo, mat);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: .9 }));
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(.28, 12, 8), new THREE.MeshBasicMaterial({ color: c })); beacon.position.y = .4;
+  const grp = new THREE.Group(); grp.add(mesh, edges);
+  const pivot = new THREE.Group(); pivot.add(grp, beacon); // grp se escala en Y
+  const div = document.createElement('div'); div.className = 'lbl'; div.style.setProperty('--c', '#' + c.getHexString());
+  const lbl = new CSS2DObject(div); pivot.add(lbl);
+  div.addEventListener('click', (e) => { e.stopPropagation(); select(th); });
+  th.obj = { pivot, grp, mesh, edges, beacon, mat, div, lbl, c };
+  pivot.position.copy(SLOTS[th.slot % SLOTS.length]);
+  mesh.userData.th = th; scene.add(pivot);
+  grp.scale.y = .01; paintThought(th, true);
+}
+function paintThought(th, grow) {
+  const o = th.obj, h = heightOf(th), c = new THREE.Color(th.voice ? VOICE_COL[th.voice] : th.color);
+  o.c.copy(c); o.mat.uniforms.uColor.value.copy(c); o.edges.material.color.copy(c); o.beacon.material.color.copy(c).multiplyScalar(.4 + th.power);
+  o.div.style.setProperty('--c', '#' + c.getHexString());
+  gsap.to(o.mat.uniforms.uPow, { value: th.power, duration: 1.2 });
+  gsap.to(o.grp.scale, { y: h, duration: grow ? 1.8 : 1.2, ease: grow ? 'elastic.out(1,.6)' : 'power3.out' });
+  o.mat.uniforms.uH.value = h; o.edges.material.opacity = .25 + .7 * th.power;
+  const text = th.prefix ? `Tengo el pensamiento de que ${th.text.charAt(0).toLowerCase() + th.text.slice(1)}` : th.text;
+  o.div.className = 'lbl' + (th.voice ? ' v-' + th.voice : '') + (sel === th ? ' sel' : '');
+  o.div.innerHTML = `<small>${th.count > 1 ? 'Repetido ' + th.count + ' veces' : 'Pensamiento'}${th.voice ? ' · ' + VOICES[th.voice].name.toLowerCase() : ''}</small>${esc(text)}`;
+  o.div.style.opacity = .55 + .45 * th.power;
+  gsap.to(o.lbl.position, { y: h + 1.2, duration: 1.2 }); gsap.to(o.beacon.position, { y: h + .35, duration: grow ? 1.8 : 1.2, ease: grow ? 'elastic.out(1,.6)' : 'power3.out' });
+  stats();
+}
+function addThought(text) {
+  text = text.trim().replace(/\s+/g, ' '); if (!text) return;
+  const ex = thoughts.find((t) => norm(t.text) === norm(text));
+  if (ex) { ex.count++; ex.power = Math.min(1, ex.power + .25); paintThought(ex, true); save(); toast('Lo pensaste otra vez. El edificio creció.'); focusOn(ex); return; }
+  const used = new Set(thoughts.map((t) => t.slot)); let slot = 0; while (used.has(slot)) slot++;
+  if (slot >= SLOTS.length) { toast('La ciudad está llena. Deja ir algún pensamiento al agua.'); return; }
+  const th = { id: Date.now().toString(36), text, count: 1, power: 1, prefix: false, voice: null, color: NEON[thoughts.length % NEON.length], slot };
+  thoughts.push(th); makeBuilding(th); save(); focusOn(th); riseSound(); $('#sugg').hidden = thoughts.length >= 2;
+}
+thoughts.forEach(makeBuilding);
+
+/* ============ SELECCIÓN Y PANEL ============ */
+let sel = null;
+const VOICES = {
+  pato: { name: 'Pato', icon: '<path d="M7 13c0-3 2-6 6-6 3 0 4 2 4 3l3 1-3 1c0 4-3 6-7 6-2 0-3-1-3-1l-3 1 1-3c0 0-1-1 2-2z"/><circle cx="14" cy="10" r=".8" fill="currentColor"/>' },
+  bolero: { name: 'Bolero', icon: '<path d="M9 18a3 3 0 1 1-2-2.8V5l10-2v11"/><circle cx="15" cy="15" r="3"/>' },
+  locutor: { name: 'Locutor', icon: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>' },
+  robot: { name: 'Robot', icon: '<rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6"/>' },
+  ardilla: { name: 'Ardilla', icon: '<path d="M16 20c3 0 5-3 4-7-1-3-4-4-4-8-3 1-4 4-3 7"/><circle cx="9" cy="14" r="4"/><circle cx="8" cy="13" r=".7" fill="currentColor"/>' },
+  lenta: { name: 'Cámara lenta', icon: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>' },
+};
+$('#voices').innerHTML = Object.entries(VOICES).map(([k, v]) => `<button type="button" data-v="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${v.icon}</svg>${v.name}</button>`).join('');
+function select(th) {
+  const prev = sel; sel = th; if (prev && prev.obj) paintThought(prev);
+  if (!th) { $('#side').classList.remove('on'); controls.autoRotate = !reduceMotion; return; }
+  paintThought(th); fillSide(); $('#side').classList.add('on'); focusOn(th); controls.autoRotate = false;
+}
+function fillSide() { if (!sel) return; $('#st').textContent = `"${sel.text}"`; $('#sp').textContent = Math.round(sel.power * 100) + '%'; $('#sb').style.width = sel.power * 100 + '%'; $('#sk').textContent = sel.count > 1 ? `Repetido ${sel.count} veces` : 'Pensamiento'; }
+function focusOn(th) { if (!th.obj) return; const p = th.obj.pivot.position; gsap.to(controls.target, { x: p.x * .6, y: Math.min(12, heightOf(th) * .45), z: p.z * .6, duration: 1.4, ease: 'power3.inOut' }); }
+$('#sx').onclick = () => select(null);
+function weaken(by, msg) { if (!sel) return; sel.power = Math.max(.05, +(sel.power - by).toFixed(2)); paintThought(sel); fillSide(); save(); if (msg) toast(msg); }
+
+$('#aPre').onclick = () => { if (!sel) return; sel.prefix = !sel.prefix; weaken(sel.prefix ? .18 : 0, sel.prefix ? 'Es un pensamiento. No un hecho.' : null); };
+$('#aThanks').onclick = () => { if (!sel) return; speak(`Gracias, mente. Ya sé que me quieres cuidar.`, { pitch: 1, rate: .95 }); weaken(.12, 'Gracias, mente.'); };
+$('#aRiver').onclick = () => { if (sel) releaseToRiver(sel); };
+$$('#voices button').forEach((b) => b.onclick = () => { if (!sel) return; audio.init(); sel.voice = b.dataset.v; paintThought(sel); performVoice(sel, b.dataset.v); weaken(.14); });
+
+/* ============ VOCES ============ */
+const audio = makeAudio(); muteButton(audio, $('#mute'));
+let esVoice = null;
+function pickVoice() { const vs = speechSynthesis?.getVoices?.() || []; esVoice = vs.find((v) => /es[-_](CO|MX|US|419)/i.test(v.lang)) || vs.find((v) => /^es/i.test(v.lang)) || null; }
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text, { pitch = 1, rate = 1, volume = 1 } = {}) {
+  return new Promise((res) => {
+    if (!('speechSynthesis' in window) || audio.muted) return setTimeout(res, 1500);
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = esVoice?.lang || 'es-ES'; if (esVoice) u.voice = esVoice;
+    u.pitch = pitch; u.rate = rate; u.volume = volume; u.onend = u.onerror = () => res(); speechSynthesis.speak(u);
+    setTimeout(res, 2000 + text.length * 160 / rate);
+  });
+}
+function quack(when = 0) {
+  const ac = audio.ac; if (!ac) return; const t = ac.currentTime + when, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(260, t + .16);
+  f.type = 'bandpass'; f.frequency.setValueAtTime(1100, t); f.Q.value = 6; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.25, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .2);
+  o.connect(f); f.connect(g); g.connect(audio.out); o.start(t); o.stop(t + .25);
+}
+function guitar(freq, when = 0, vol = .22) { // Karplus-Strong
+  const ac = audio.ac; if (!ac) return; const sr = ac.sampleRate, len = Math.floor(sr * 2.2), buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0), N = Math.floor(sr / freq);
+  for (let i = 0; i < N; i++) d[i] = Math.random() * 2 - 1;
+  for (let i = N; i < len; i++) d[i] = (d[i - N] + d[i - N + 1]) * .4985;
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = vol; s.connect(g); g.connect(audio.out); g.connect(audio.verb); s.start(ac.currentTime + when);
+}
+function boleroBacking() {
+  const prog = [[110, 164.81, 220, 261.63], [146.83, 220, 293.66, 349.23], [164.81, 207.65, 246.94, 293.66], [110, 164.81, 220, 261.63]];
+  prog.forEach((ch, bar) => { [0, 1, 2, 3, 2, 1].forEach((n, i) => guitar(ch[n], bar * 2.1 + i * .35, i ? .14 : .22)); });
+}
+function bleeps() { for (let i = 0; i < 6; i++) audio.tone(300 + Math.random() * 900, { vol: .05, type: 'square', dur: .12, wet: false, when: i * .14 }); }
+function staticBurst() { const ac = audio.ac; if (!ac) return; const len = ac.sampleRate * .5, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) * .3; const s = ac.createBufferSource(), f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1500; s.buffer = b; s.connect(f); f.connect(audio.out); s.start(); [880, 1174.66, 1318.5].forEach((fr, i) => audio.tone(fr, { vol: .06, dur: .5, when: .5 + i * .16, type: 'triangle' })); }
+async function performVoice(th, v) {
+  const text = th.text, o = th.obj;
+  gsap.fromTo(o.grp.position, { x: 0 }, { x: .25, duration: .06, repeat: 9, yoyo: true, ease: 'none', onComplete: () => o.grp.position.set(0, 0, 0) });
+  if (v === 'pato') { quack(); quack(.25); await sleep(500); const p = speak(text, { pitch: 2, rate: 1.45 }); quack(.8); await p; quack(); quack(.2); toast(`"${text}", dijo el pato. Cuac.`); }
+  else if (v === 'bolero') { boleroBacking(); toast(`Ay, ay, ay… "${text}"… corazón`); await sleep(1400); await speak(`Ay, ay, ay. ${text}. Ay, corazón.`, { pitch: .85, rate: .62 }); }
+  else if (v === 'locutor') { staticBurst(); await sleep(1100); await speak(`Y en noticias de última hora: tu mente informa que ${text}. Más información, nunca.`, { pitch: .7, rate: 1.12 }); toast('Última hora: tu mente dice cosas.'); }
+  else if (v === 'robot') { bleeps(); await speak(text.split(' ').join('. '), { pitch: .1, rate: .85 }); bleeps(); toast(`PROCESANDO: "${text.toUpperCase()}". ARCHIVO SIN EVIDENCIA.`); }
+  else if (v === 'ardilla') { await speak(text, { pitch: 2, rate: 2 }); toast('Dicho muy rápido, casi no se entiende, ¿verdad?'); }
+  else if (v === 'lenta') { await speak(text, { pitch: .3, rate: .3 }); toast('Así de lento, ¿sigue sonando igual de cierto?'); }
+}
+
+/* ============ ARRASTRAR Y SOLTAR AL AGUA ============ */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+let drag = null;
+function pick(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); const hs = ray.intersectObjects(thoughts.map((t) => t.obj?.mesh).filter(Boolean)); return hs[0]?.object.userData.th || null; }
+canvas.addEventListener('pointerdown', (e) => {
+  const th = pick(e); if (!th) return;
+  drag = { th, x: e.clientX, y: e.clientY, moved: false }; controls.enabled = false; canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag) { canvas.style.cursor = pick(e) ? 'grab' : 'default'; return; }
+  if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true;
+  if (!drag.moved) return; canvas.style.cursor = 'grabbing';
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
+  if (ray.ray.intersectPlane(ground, hit)) { const p = drag.th.obj.pivot.position; p.x += (hit.x - p.x) * .5; p.z += (hit.z - p.z) * .5; p.y = Math.min(0, -(Math.hypot(p.x, p.z) - EDGE) * .2) + 1.2; streets.material.uniforms.t.value += 0; }
+});
+canvas.addEventListener('pointerup', () => {
+  if (!drag) return; const { th, moved } = drag; drag = null; controls.enabled = true; canvas.style.cursor = 'default';
+  if (!moved) { select(th); return; }
+  const p = th.obj.pivot.position;
+  if (Math.hypot(p.x, p.z) > EDGE - 1) releaseToRiver(th);
+  else { const s = SLOTS[th.slot % SLOTS.length]; gsap.to(p, { x: s.x, y: 0, z: s.z, duration: .9, ease: 'back.out(1.6)' }); }
+});
+canvas.addEventListener('click', (e) => { if (!pick(e) && sel && !drag) { /* clic al vacío no cierra para no frustrar el arrastre de cámara */ } });
+
+function releaseToRiver(th) {
+  const o = th.obj, p = o.pivot.position, a = Math.atan2(p.z, p.x) || Math.random() * 6.28;
+  thoughts = thoughts.filter((t) => t !== th); released.push({ text: th.text, fecha: new Date().toISOString() }); save();
+  if (sel === th) select(null);
+  o.div.style.opacity = 0; flowSound();
+  const tl = gsap.timeline({ onComplete: () => { scene.remove(o.pivot); stats(); } });
+  tl.to(p, { x: Math.cos(a) * (EDGE + 6), z: Math.sin(a) * (EDGE + 6), y: -.6, duration: 1.4, ease: 'power2.inOut' })
+    .to(o.grp.scale, { y: .6, x: .35, z: .35, duration: 1.6, ease: 'power2.inOut' }, '<.2')
+    .to(p, { x: Math.cos(a + .6) * 160, z: Math.sin(a + .6) * 160, duration: 26, ease: 'sine.in' })
+    .to(o.mat.uniforms.uPow, { value: .9, duration: 1 }, '<')
+    .to(o.edges.material, { opacity: 0, duration: 20 }, '<4');
+  toast(`"${th.text}" se aleja río abajo. Puede volver; también puede volver a irse.`);
+}
+
+/* ============ SONIDO AMBIENTE ============ */
+audio.onReady((ac) => {
+  [55, 82.41, 110, 164.81].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), fl = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = (i - 1.5) * 6; fl.type = 'lowpass'; fl.frequency.value = 380; g.gain.value = .018; o.connect(fl); fl.connect(g); g.connect(audio.out); g.connect(audio.verb); o.start(); });
+});
+function riseSound() { [261.63, 329.63, 392, 523.25].forEach((f, i) => audio.tone(f, { vol: .06, type: 'triangle', dur: 1.4, when: i * .07 })); }
+function flowSound() { [783.99, 659.25, 523.25, 392, 329.63].forEach((f, i) => audio.tone(f, { vol: .05, dur: 2.5, when: i * .22 })); }
+
+/* ============ UI ============ */
+function stats() { $('#sN').textContent = thoughts.length; $('#sP').textContent = thoughts.length ? Math.round(thoughts.reduce((a, t) => a + t.power * t.count, 0) / thoughts.reduce((a, t) => a + t.count, 0) * 100) + '%' : '0%'; $('#sR').textContent = released.length; $('#river').innerHTML = released.length ? `Río abajo: <b>${released.length}</b> pensamiento${released.length > 1 ? 's' : ''} que dejaste ir` : ''; }
+let tt = 0; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3800); }
+const SUGG = ['No soy suficiente', 'Todos me van a juzgar', 'Siempre lo arruino', 'Es demasiado tarde para mí'];
+$('#sugg').hidden = thoughts.length >= 2;
+$('#sugg').innerHTML = SUGG.map((s) => `<button type="button">${s}</button>`).join('');
+$$('#sugg button').forEach((b) => b.onclick = () => { audio.init(); addThought(b.textContent); });
+$('#form').addEventListener('submit', (e) => { e.preventDefault(); audio.init(); addThought($('#txt').value); $('#txt').value = ''; });
+$('#enter').onclick = () => { audio.init(); $('#intro').classList.add('hide'); $('#dock').hidden = false; const far = innerWidth / innerHeight < .8 ? 1.5 : 1; gsap.to(cam.position, { x: 34 * far, y: 26 * far, z: 44 * far, duration: reduceMotion ? .01 : 2.4, ease: 'power3.inOut' }); if (!thoughts.length) setTimeout(() => $('#txt').focus(), 900); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') select(null); });
+stats();
+
+/* ============ BUCLE ============ */
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const t = clock.getElapsedTime(); fillerMat.uniforms.t.value = t; streets.material.uniforms.t.value = t; water.material.uniforms.t.value = t;
+  for (const th of thoughts) if (th.obj) { th.obj.beacon.scale.setScalar(1 + Math.sin(t * 3 + th.slot) * .25 * th.power); }
+  controls.update(); composer.render(); labelR.render(scene, cam);
+});
+</script>
+</body>
+</html>

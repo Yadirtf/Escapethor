@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>El dron del alma — EscapeThor</title>
+<meta name="theme-color" content="#0b1424">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=JetBrains+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/base.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<style>
+/* IDEA: una toma de dron cinematográfica. Paisaje low-poly al atardecer, una figurita sentada
+   frente a un lago, y un visor de cámara (altitud, REC) que vuelve literal la "distancia". */
+:root{--accent:#9fd3ff;--warm:#ffc9a0}
+html,body{height:100%;overflow:hidden;background:#0b1424}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+.vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(4,8,18,.7) 100%)}
+
+/* Visor del dron */
+.hud{position:fixed;inset:max(18px,env(safe-area-inset-top)) 18px 18px;pointer-events:none;opacity:0;transition:opacity 1.2s}
+.hud.on{opacity:1}
+.hud i{position:absolute;width:34px;height:34px;border:1.5px solid rgba(255,255,255,.55)}
+.hud i:nth-child(1){top:44px;left:0;border-right:0;border-bottom:0}.hud i:nth-child(2){top:44px;right:0;border-left:0;border-bottom:0}
+.hud i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0}.hud i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0}
+.hud .rec{position:absolute;top:56px;right:48px;font:500 11px var(--f-mono);letter-spacing:.2em;color:#fff;display:flex;align-items:center;gap:8px}
+.hud .rec::before{content:"";width:8px;height:8px;border-radius:50%;background:#ff5a5a;animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.hud .alt{position:absolute;top:56px;left:48px;font:500 11px var(--f-mono);letter-spacing:.16em;color:rgba(255,255,255,.85);line-height:1.8}
+.hud .alt b{font-size:22px;letter-spacing:0;font-weight:500;display:block;color:#fff}
+.hud .cross{position:absolute;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);opacity:.5}
+.hud .scale{position:absolute;right:48px;top:50%;transform:translateY(-50%);height:40%;width:1px;background:rgba(255,255,255,.3)}
+.hud .scale span{position:absolute;right:0;width:8px;height:1px;background:rgba(255,255,255,.5)}
+.hud .scale em{position:absolute;right:10px;width:16px;height:2px;background:var(--warm);transition:top .2s linear}
+
+/* Paneles */
+.stage{position:fixed;inset:0;display:grid;place-items:center;}
+.stage.low{align-items:end;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.stage{padding:80px 18px 24px;pointer-events:none}
+.panel{grid-area:1/1;pointer-events:auto;width:min(560px,100%);max-height:calc(100svh - 110px);overflow:auto;padding:30px 30px 26px;transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.panel.hide{opacity:0;transform:translateY(20px) scale(.98);pointer-events:none}
+.panel h1{margin:10px 0 8px;font:300 clamp(40px,6vw,58px)/1 var(--f-display);letter-spacing:-.03em}
+.panel h1 em{font-style:italic;color:var(--warm)}
+.panel .intro{margin:0 0 24px;color:#c3c9e0;font-size:15px}
+.row2{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end;margin-bottom:16px}
+.chips{display:flex;gap:6px}
+.chip{height:50px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);cursor:pointer;font-size:14px}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:rgba(159,211,255,.14)}
+.preview{font-family:var(--f-display);font-style:italic;color:var(--warm);font-size:15px;margin:-4px 0 16px;min-height:1.4em}
+.actions{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:20px;flex-wrap:wrap}
+textarea.et-field{min-height:120px;font-size:16px;line-height:1.5}
+
+/* Subtítulo narrado */
+.narr{position:fixed;left:50%;bottom:max(7vh,calc(env(safe-area-inset-bottom) + 40px));transform:translateX(-50%);width:min(760px,calc(100% - 36px));text-align:center;pointer-events:none}
+.narr .who{font:500 10.5px var(--f-mono);letter-spacing:.3em;text-transform:uppercase;color:var(--accent);opacity:0;transition:opacity .8s}
+.narr p{margin:12px 0 0;font:300 clamp(20px,2.6vw,30px)/1.35 var(--f-display);color:#fff;text-shadow:0 2px 30px rgba(0,0,0,.8),0 0 2px rgba(0,0,0,.6);text-wrap:pretty}
+.narr p span{display:inline-block;opacity:0;filter:blur(8px);transform:translateY(6px);transition:opacity .7s,filter .7s,transform .7s}
+.narr p span.v{opacity:1;filter:none;transform:none}
+.narr p.first{font-style:italic;color:#e6ecff}
+.narr p.out span{opacity:0!important;filter:blur(10px)!important;transform:translateY(-8px)!important;transition-duration:.9s}
+.thinking{display:inline-flex;gap:6px;margin-top:14px;opacity:0;transition:opacity .4s}
+.thinking.on{opacity:1}
+.thinking i{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:dot 1.2s infinite}
+.thinking i:nth-child(2){animation-delay:.15s}.thinking i:nth-child(3){animation-delay:.3s}
+@keyframes dot{50%{transform:translateY(-6px);opacity:.4}}
+
+.final blockquote{margin:16px 0 8px;padding:0 0 0 18px;border-left:2px solid var(--warm);font:300 22px/1.4 var(--f-display);color:#fff;overflow-wrap:anywhere}
+.final .sub{color:#c3c9e0;font-size:14px;margin:14px 0 0}
+.log{margin-top:18px;max-height:180px;overflow:auto;border-top:1px solid var(--line);padding-top:12px;display:none}
+.log.on{display:block}
+.log div{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;color:#c3c9e0}
+.log div b{display:block;font:500 10px var(--f-mono);letter-spacing:.16em;color:var(--accent);text-transform:uppercase;margin-bottom:4px}
+.mute{position:fixed;z-index:50;top:calc(env(safe-area-inset-top) + 14px);right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);display:grid;place-items:center;cursor:pointer}
+.mute svg{width:18px}.mute.off .w{opacity:.15}
+.skip{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:20;display:none}
+.skip.on{display:inline-flex}
+@media (max-width:560px){.panel{padding:24px 20px 20px}.row2{grid-template-columns:1fr}.hud .alt,.hud .rec{top:52px}.hud .scale{display:none}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="vignette"></div>
+<a class="et-back" href="/" aria-label="Volver al mazo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 6l-6 6 6 6"/></svg><span>Volver al <b>mazo</b></span></a>
+<button class="mute" id="mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+
+<div class="hud" id="hud" aria-hidden="true">
+  <i></i><i></i><i></i><i></i>
+  <div class="alt">ALTITUD<b id="alt">2 m</b><span id="dist">DIST 3 m</span></div>
+  <div class="rec">REC</div>
+  <svg class="cross" viewBox="0 0 46 46" fill="none" stroke="#fff" stroke-width="1"><circle cx="23" cy="23" r="14"/><path d="M23 0v10M23 36v10M0 23h10M36 23h10"/></svg>
+  <div class="scale"><span style="top:0"></span><span style="top:25%"></span><span style="top:50%"></span><span style="top:75%"></span><span style="top:100%"></span><em id="altbar" style="top:100%"></em></div>
+</div>
+
+<div class="narr" aria-live="polite">
+  <div class="who" id="who"></div>
+  <p id="narr"></p>
+  <div class="thinking" id="thinking" aria-label="Escribiendo"><i></i><i></i><i></i></div>
+</div>
+
+<div class="stage">
+  <form class="panel et-panel" id="p1" autocomplete="off">
+    <span class="et-kicker">III · Distanciamiento de uno mismo</span>
+    <h1>El dron <em>del alma</em></h1>
+    <p class="intro">Escribe lo que te pesa. Lo veremos como escena, desde arriba, como si le pasara a otra persona. Casi siempre somos mejores consejeros de los demás que de nosotros mismos.</p>
+    <div class="row2">
+      <div><label class="et-label" for="nombre">Tu nombre</label><input class="et-field" id="nombre" maxlength="30" required placeholder="Inge"></div>
+      <div><span class="et-label">Cómo hablo de ti</span><div class="chips" role="group" aria-label="Pronombre">
+        <button type="button" class="chip" data-a="él">él</button><button type="button" class="chip" data-a="ella">ella</button><button type="button" class="chip" data-a="elle">elle</button></div></div>
+    </div>
+    <div class="preview" id="preview"></div>
+    <label class="et-label" for="peso">¿Qué te pesa hoy?</label>
+    <textarea class="et-field" id="peso" maxlength="900" required placeholder="Escríbelo como te salga, en primera persona. Por ejemplo: siento que no avanzo y me da miedo decepcionar a mi familia."></textarea>
+    <div class="actions">
+      <span class="et-help">Nada sale de tu dispositivo, salvo el texto que reescribe la IA si está activa.</span>
+      <button class="et-btn pri" type="submit">Volverlo escena</button>
+    </div>
+  </form>
+
+  <form class="panel et-panel hide" id="p2" autocomplete="off">
+    <span class="et-kicker">Desde aquí arriba</span>
+    <h1 style="font-size:clamp(30px,4.6vw,44px)" id="p2t">Si vieras a esa persona ahí abajo, ¿qué le dirías?</h1>
+    <p class="intro">No a ti. A esa figura pequeña, junto al lago, que está pasando por esto. Háblale como le hablarías a alguien que quieres.</p>
+    <textarea class="et-field" id="consejo" maxlength="600" required placeholder="Lo que le dirías…"></textarea>
+    <div class="actions"><span></span><button class="et-btn pri" type="submit">Enviarlo hacia abajo</button></div>
+  </form>
+
+  <div class="panel et-panel final hide" id="p3">
+    <span class="et-kicker">Lo que le dijiste</span>
+    <blockquote id="fq"></blockquote>
+    <p class="sub" id="fs"></p>
+    <div class="actions">
+      <button class="et-btn" id="logbtn" type="button">Mi bitácora</button>
+      <div style="display:flex;gap:10px"><button class="et-btn" id="again" type="button">Otra vez</button><a class="et-btn pri" href="/">Volver al mazo</a></div>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+<button class="et-btn skip" id="skip" type="button">Saltar</button>
+
+<script src="/vendor/gsap.min.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { $, $$, store, makeNoise, makeAudio, muteButton, ia, sleep, esc, fechaHoy, reduceMotion, clamp } from '/assets/et.js';
+
+/* ================= ESCENA ================= */
+const canvas = $('#scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(50, 1, .05, 2000);
+
+// Paletas del cielo: atardecer -> amanecer cálido
+const SKY = {
+  dusk: { top: new THREE.Color('#0d1530'), mid: new THREE.Color('#5b4a7a'), hor: new THREE.Color('#f08f6e'), fog: new THREE.Color('#5d5577'), sun: new THREE.Color('#ff9a6a') },
+  dawn: { top: new THREE.Color('#2a4f8a'), mid: new THREE.Color('#e8a8a0'), hor: new THREE.Color('#ffe2b0'), fog: new THREE.Color('#d9b9b0'), sun: new THREE.Color('#fff0d0') },
+};
+const skyU = { top: { value: SKY.dusk.top.clone() }, mid: { value: SKY.dusk.mid.clone() }, hor: { value: SKY.dusk.hor.clone() }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: SKY.dusk.sun.clone() }, stars: { value: 1 } };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, uniforms: skyU, fog: false,
+  vertexShader: `varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `uniform vec3 top,mid,hor,sunDir,sunCol;uniform float stars;varying vec3 vP;
+    float h(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+    void main(){float y=vP.y;vec3 c=mix(hor,mid,smoothstep(-.02,.18,y));c=mix(c,top,smoothstep(.15,.7,y));
+      float s=max(dot(vP,normalize(sunDir)),0.);c+=sunCol*(pow(s,600.)*4.+pow(s,12.)*.35);
+      vec3 q=floor(vP*420.);float st=step(.9985,h(q))*smoothstep(.1,.5,y)*stars;c+=vec3(st)*(.6+.4*h(q+1.));
+      gl_FragColor=vec4(c,1.);}`,
+}));
+scene.add(sky);
+scene.fog = new THREE.FogExp2(SKY.dusk.fog.clone(), .0065);
+
+const sunDir = new THREE.Vector3(-1, .08, -.55).normalize();
+skyU.sunDir.value.copy(sunDir);
+const sun = new THREE.DirectionalLight(SKY.dusk.sun.clone(), 2.2);
+sun.position.copy(sunDir).multiplyScalar(120); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 300 });
+scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight('#9fb2ff', '#3a2a36', .8); scene.add(hemi);
+
+// Terreno low-poly
+const noise = makeNoise(42);
+const SIZE = 420, SEG = 170;
+const FIG = new THREE.Vector3(0, 0, 0); // posición de la figurita (se ajusta a la altura)
+function heightAt(x, z) {
+  let h = noise.fbm(x * .008, z * .008, 5) * 46 + noise.fbm(x * .03 + 7, z * .03, 3) * 6;
+  const d = Math.hypot(x, z + 26); h -= 18 * Math.exp(-(d * d) / 1400); // lago al frente de la figura
+  const m = Math.hypot(x, z); h = h * Math.min(1, .25 + m / 70) + 2.8 * Math.exp(-(m * m) / 30); // colina suave donde se sienta
+  h += Math.max(0, Math.hypot(x, z) - 140) * .35; // montañas en el borde
+  return h;
+}
+const WATER_Y = heightAt(0, -26) + 4.2;
+{
+  let geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); geo.rotateX(-Math.PI / 2);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)));
+  geo = geo.toNonIndexed(); geo.computeVertexNormals();
+  const pos = geo.attributes.position, nor = geo.attributes.normal, cols = new Float32Array(pos.count * 3);
+  const cLow = new THREE.Color('#3f5a4c'), cMid = new THREE.Color('#6d7f5a'), cRock = new THREE.Color('#7a6a72'), cSnow = new THREE.Color('#e9e3f2'), cSand = new THREE.Color('#b59a7c'), tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i += 3) {
+    const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3, ny = nor.getY(i);
+    if (y < WATER_Y + .8) tmp.copy(cSand); else if (y > 34) tmp.copy(cSnow); else if (ny < .78) tmp.copy(cRock); else tmp.copy(cLow).lerp(cMid, clamp((y - WATER_Y) / 20));
+    tmp.offsetHSL(0, 0, (Math.random() - .5) * .04);
+    for (let k = 0; k < 3; k++) { cols[(i + k) * 3] = tmp.r; cols[(i + k) * 3 + 1] = tmp.g; cols[(i + k) * 3 + 2] = tmp.b; }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .95 }));
+  ground.receiveShadow = true; scene.add(ground);
+}
+FIG.y = heightAt(0, 0);
+
+// Agua
+const water = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#28345a', metalness: .85, roughness: .32, transparent: true, opacity: .92 }));
+water.position.y = WATER_Y; scene.add(water);
+
+// Pinos instanciados
+{
+  const cone = new THREE.ConeGeometry(1, 3.2, 6); cone.translate(0, 1.9, 0);
+  const trunk = new THREE.CylinderGeometry(.18, .22, .6, 5); trunk.translate(0, .3, 0);
+  const N = 1400, mT = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ color: '#2f4a3e', flatShading: true, roughness: 1 }), N);
+  const mK = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: '#4a3530', flatShading: true }), N);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), c = new THREE.Color();
+  let n = 0, tries = 0;
+  while (n < N && tries++ < 20000) {
+    const x = (Math.random() - .5) * SIZE * .9, z = (Math.random() - .5) * SIZE * .9, y = heightAt(x, z);
+    if (y < WATER_Y + 1.2 || y > 30 || Math.hypot(x, z) < 9 || noise(x * .02 + 30, z * .02) < -.05) continue;
+    const k = .7 + Math.random() * .9; v.set(x, y - .1, z); s.set(k, k * (0.9 + Math.random() * .5), k);
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28); m.compose(v, q, s);
+    mT.setMatrixAt(n, m); mK.setMatrixAt(n, m); mT.setColorAt(n, c.set('#2f4a3e').offsetHSL((Math.random() - .5) * .04, 0, (Math.random() - .5) * .08)); n++;
+  }
+  mT.count = mK.count = n; mT.castShadow = true; scene.add(mT, mK);
+}
+
+// La figurita sentada abrazando las rodillas, sobre una roca
+const fig = new THREE.Group();
+{
+  const skin = new THREE.MeshStandardMaterial({ color: '#f1d7c2', roughness: .7 });
+  const cloth = new THREE.MeshStandardMaterial({ color: '#3e4f7a', roughness: .8 });
+  const scarf = new THREE.MeshStandardMaterial({ color: '#e8936a', roughness: .8 });
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.42, 0), new THREE.MeshStandardMaterial({ color: '#6f6672', flatShading: true }));
+  rock.scale.set(1.2, .55, 1); rock.position.y = .12; rock.castShadow = rock.receiveShadow = true;
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.13, .26, 6, 12), cloth); torso.position.set(0, .58, .04); torso.rotation.x = -.35;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.12, 20, 14), skin); head.position.set(0, .86, -.06);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(.125, 20, 14, 0, Math.PI * 2, 0, Math.PI * .55), new THREE.MeshStandardMaterial({ color: '#2a1f22' })); hair.position.copy(head.position); hair.rotation.x = .3;
+  const sc = new THREE.Mesh(new THREE.TorusGeometry(.1, .035, 8, 16), scarf); sc.position.set(0, .74, -.02); sc.rotation.x = Math.PI / 2 - .3;
+  const legGeo = new THREE.CapsuleGeometry(.055, .26, 4, 8);
+  for (const sx of [-.07, .07]) {
+    const th = new THREE.Mesh(legGeo, cloth); th.position.set(sx, .5, -.13); th.rotation.x = -1.1; fig.add(th);
+    const sh = new THREE.Mesh(legGeo, cloth); sh.position.set(sx, .36, -.27); sh.rotation.x = .25; fig.add(sh);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(.04, .24, 4, 8), cloth); arm.position.set(sx * 1.9, .55, -.12); arm.rotation.x = -1.2; arm.rotation.z = sx > 0 ? .3 : -.3; fig.add(arm);
+  }
+  fig.add(rock, torso, head, hair, sc);
+  fig.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  fig.position.copy(FIG); fig.rotation.y = Math.PI; // mira hacia el lago (z negativo)
+  scene.add(fig);
+}
+// Linterna cálida junto a la figura
+const lantern = new THREE.PointLight('#ffb070', 1.6, 5, 1.6); lantern.position.set(FIG.x + .45, FIG.y + .25, FIG.z + .1); scene.add(lantern);
+const lanternMesh = new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffc890' })); lanternMesh.position.copy(lantern.position); scene.add(lanternMesh);
+
+// Luciérnagas (aparecen al final)
+const FF = 220, ffGeo = new THREE.BufferGeometry(), ffPos = new Float32Array(FF * 3), ffSeed = new Float32Array(FF);
+for (let i = 0; i < FF; i++) { const a = Math.random() * 6.28, r = 2 + Math.random() * 26; ffPos[i * 3] = Math.cos(a) * r; ffPos[i * 3 + 2] = Math.sin(a) * r; ffPos[i * 3 + 1] = 0; ffSeed[i] = Math.random() * 100; }
+ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+const dotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(255,220,160,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const ffMat = new THREE.PointsMaterial({ map: dotTex, color: '#ffd27a', size: .5, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+const fireflies = new THREE.Points(ffGeo, ffMat); scene.add(fireflies);
+
+// El consejo: una luz que desciende
+const orb = new THREE.Group();
+const orbCore = new THREE.Mesh(new THREE.SphereGeometry(.18, 20, 14), new THREE.MeshBasicMaterial({ color: '#fff1d6' }));
+const orbHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: '#ffc68a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); orbHalo.scale.set(2.4, 2.4, 1);
+const orbLight = new THREE.PointLight('#ffcf8a', 0, 18, 1.4);
+orb.add(orbCore, orbHalo, orbLight); orb.visible = false; scene.add(orb);
+const TRAIL = 90, trailGeo = new THREE.BufferGeometry(), trailPos = new Float32Array(TRAIL * 3);
+trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({ map: dotTex, color: '#ffd9a0', size: .35, transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending }));
+trail.visible = false; scene.add(trail);
+
+// Postproceso
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .45, .5, .95); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < .8 ? 64 : 50; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+/* ================= CÁMARA ================= */
+const head = new THREE.Vector3(FIG.x, FIG.y + .8, FIG.z);
+const shot = { pos: new THREE.Vector3(), look: new THREE.Vector3(), t: 0 };
+// toma de reposo (antes de empezar): plano amplio, lento
+const idle = (t) => { const a = t * .03; shot.pos.set(Math.sin(a) * 60, FIG.y + 26 + Math.sin(t * .1) * 2, Math.cos(a) * 60 - 10); shot.look.set(0, FIG.y + 2, -14); };
+// recorrido del dron: de cerca, por la espalda, a muy alto
+const path = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(FIG.x + 1.8, FIG.y + 2.2, FIG.z + 4.2),
+  new THREE.Vector3(FIG.x + 3, FIG.y + 4, FIG.z + 7.5),
+  new THREE.Vector3(FIG.x + 9, FIG.y + 14, FIG.z + 18),
+  new THREE.Vector3(FIG.x + 14, FIG.y + 48, FIG.z + 40),
+  new THREE.Vector3(FIG.x + 8, FIG.y + 120, FIG.z + 46),
+]);
+let mode = 'idle'; const D = { k: 0 };
+const lookFar = new THREE.Vector3(FIG.x, FIG.y, FIG.z - 12), bob = new THREE.Vector3();
+function droneShot(k) { path.getPointAt(k, shot.pos); shot.look.copy(head).lerp(lookFar, k * .5); }
+
+/* ================= AUDIO ================= */
+const audio = makeAudio(); muteButton(audio, $('#mute'));
+let wind = null, pad = [];
+audio.onReady((ac) => {
+  const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let last = 0;
+  for (let i = 0; i < len; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+  const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+  const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = .6;
+  const g = ac.createGain(); g.gain.value = .0; src.connect(f); f.connect(g); g.connect(audio.out); src.start();
+  wind = { g, f };
+  [130.81, 196, 261.63, 329.63].forEach((fr, i) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = i % 2 ? 'triangle' : 'sine'; o.frequency.value = fr; o.detune.value = (Math.random() - .5) * 8; og.gain.value = 0; o.connect(og); og.connect(audio.out); og.connect(audio.verb); o.start(); pad.push(og); });
+});
+function setPad(v, wv) { if (!audio.ac) return; const t = audio.ac.currentTime; pad.forEach((g, i) => g.gain.setTargetAtTime(v * (i ? .35 : .5) * .08, t, 1.5)); if (wind) { wind.g.gain.setTargetAtTime(wv, t, 1.5); wind.f.frequency.setTargetAtTime(380 + wv * 2000, t, 2); } }
+function chime(chord = [523.25, 659.25, 783.99, 1046.5]) { chord.forEach((f, i) => audio.tone(f, { vol: .07, dur: 3.5, when: i * .18 })); }
+
+/* ================= NARRACIÓN ================= */
+function setWords(el, text, cls = '') { el.className = cls; el.innerHTML = text.split(/(\s+)/).map((w) => /\s+/.test(w) ? w : `<span>${esc(w)}</span>`).join(''); return $$('span', el); }
+async function reveal(el, text, cls, gap = 70) { const sp = setWords(el, text, cls); for (const s of sp) { s.classList.add('v'); await sleep(reduceMotion ? 0 : gap); } }
+async function dissolve(el) { el.classList.add('out'); await sleep(1000); el.innerHTML = ''; el.className = ''; }
+
+// Plan B sin IA: reescritura en tercera persona por reglas (pasado imperfecto)
+const VERB = { siento: 'sentía', estoy: 'estaba', soy: 'era', tengo: 'tenía', quiero: 'quería', puedo: 'podía', sé: 'sabía', creo: 'creía', pienso: 'pensaba', necesito: 'necesitaba', extraño: 'extrañaba', odio: 'odiaba', voy: 'iba', hago: 'hacía', digo: 'decía', veo: 'veía', vivo: 'vivía', espero: 'esperaba', intento: 'intentaba', debo: 'debía', merezco: 'merecía', entiendo: 'entendía', logro: 'lograba', duermo: 'dormía', salgo: 'salía', llevo: 'llevaba', temo: 'temía', amo: 'amaba', quiero: 'quería', recuerdo: 'recordaba', tengo: 'tenía', he: 'había', hice: 'había hecho', fui: 'había sido', perdí: 'había perdido', dije: 'había dicho', dejé: 'había dejado', terminé: 'había terminado', fallé: 'había fallado', estaba: 'estaba', era: 'era', tenía: 'tenía', sentía: 'sentía', podía: 'podía', avanzo: 'avanzaba', encajo: 'encajaba', sirvo: 'servía', importo: 'importaba', valgo: 'valía', duele: 'dolía', pesa: 'pesaba', cuesta: 'costaba', da: 'daba', preocupa: 'preocupaba', asusta: 'asustaba', angustia: 'angustiaba', molesta: 'molestaba', importa: 'importaba', gusta: 'gustaba', falta: 'faltaba', sale: 'salía', pasa: 'pasaba', parece: 'parecía', hace: 'hacía', es: 'era', está: 'estaba', hay: 'había' };
+const LE = new Set(['duele', 'dolía', 'pesa', 'cuesta', 'da', 'preocupa', 'asusta', 'angustia', 'molesta', 'importa', 'gusta', 'falta', 'sale', 'pasa', 'parece', 'hace', 'dan', 'duelen', 'pesan', 'preocupan', 'importan', 'faltan', 'salen']);
+function terceraLocal(texto, nombre, pron) {
+  const quien = nombre;
+  const toks = texto.trim().replace(/\s+/g, ' ').split(/(\s+|[.,;:!?¡¿]+)/);
+  const out = [];
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i], lw = t.toLowerCase(), nx = (toks[i + 2] || '').toLowerCase();
+    if (!t) continue;
+    if (lw === 'yo') { continue; }
+    if (lw === 'me') { out.push(LE.has(nx) ? 'le' : 'se'); continue; }
+    if (lw === 'mi') { out.push('su'); continue; } if (lw === 'mis') { out.push('sus'); continue; }
+    if (lw === 'conmigo') { out.push('consigo'); continue; }
+    if (lw === 'mí') { out.push(pron || nombre); continue; }
+    if (lw === 'nadie' || lw === 'todo') { out.push(t); continue; }
+    if (VERB[lw]) { const v = VERB[lw]; out.push(t[0] !== lw[0] ? v[0].toUpperCase() + v.slice(1) : v); continue; }
+    out.push(t);
+  }
+  let s = out.join('').replace(/\s+([.,;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim().replace(/[.!?]+$/, '').replace(/([.!?]\s+)([a-záéíóúñ])/g, (m, a, b) => a + b.toUpperCase());
+  s = s.charAt(0).toLowerCase() + s.slice(1);
+  if (/^(se|le|no|su|sus|sentía|estaba|era|tenía|quería|podía|sabía|creía|pensaba|necesitaba|había)\b/.test(s)) return `Esa noche, ${quien} ${s}.`;
+  return `Esa noche, ${quien} pensaba que ${s}.`;
+}
+
+/* ================= FLUJO ================= */
+const nombreEl = $('#nombre'), pesoEl = $('#peso'), narr = $('#narr'), who = $('#who'), hud = $('#hud');
+let art = store.get('et-pronombre', 'él'); if (!['él', 'ella', 'elle'].includes(art)) art = 'él';
+nombreEl.value = store.get('et-nombre', '');
+const quien = () => (nombreEl.value.trim() || 'Inge');
+function paintChips() { $$('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.a === art))); $('#preview').textContent = `"Esa noche, ${quien()} sentía que nadie ${art === 'ella' ? 'la' : art === 'elle' ? 'le' : 'lo'} entendía…"`; }
+$$('.chip').forEach((c) => c.onclick = () => { art = c.dataset.a; store.set('et-pronombre', art); paintChips(); });
+nombreEl.oninput = paintChips; paintChips();
+
+let skipFlag = false;
+$('#skip').onclick = () => { skipFlag = true; };
+const wait = async (ms) => { const end = performance.now() + ms; while (performance.now() < end && !skipFlag) await sleep(60); };
+
+let session = null;
+$('#p1').addEventListener('submit', async (e) => {
+  e.preventDefault(); audio.init();
+  const nombre = nombreEl.value.trim(), texto = pesoEl.value.trim(); if (!nombre || !texto) return;
+  store.set('et-nombre', nombre);
+  session = { nombre, art, texto, fecha: fechaHoy() };
+  $('#p1').classList.add('hide');
+  const aiP = ia({ mode: 'tercera', nombre, articulo: '', pronombre: art, texto }, { timeout: 30000 });
+
+  // 1. Vuela hasta la figura
+  mode = 'fly'; setPad(.4, .08);
+  const from = cam.position.clone(), fromLook = shot.look.clone(); path.getPointAt(0, shot.pos);
+  await new Promise((r) => gsap.to({ k: 0 }, { k: 1, duration: reduceMotion ? .01 : 3.2, ease: 'power3.inOut', onUpdate() { const k = this.targets()[0].k; cam.position.lerpVectors(from, path.getPointAt(0), k); shot.look.lerpVectors(fromLook, head, k); cam.lookAt(shot.look); }, onComplete: r }));
+  mode = 'drone'; D.k = 0; hud.classList.add('on'); $('#skip').classList.add('on'); skipFlag = false;
+
+  // 2. Primera persona, de cerca
+  who.textContent = 'Lo que escribiste'; who.style.opacity = 1;
+  await reveal(narr, `"${texto}"`, 'first', 45); await wait(3200);
+
+  // 3. El dron se eleva y la historia cambia de voz
+  gsap.to(D, { k: 1, duration: reduceMotion ? .01 : 22, ease: 'sine.inOut', onUpdate: () => setPad(.4 + D.k * .5, .08 + D.k * .25) });
+  await wait(2600); who.style.opacity = 0; await dissolve(narr);
+  $('#thinking').classList.add('on');
+  const res = await Promise.race([aiP, sleep(12000).then(() => null)]);
+  $('#thinking').classList.remove('on');
+  const t3 = (res && res.texto) ? res.texto.replace(/^["“«]|["”»]$/g, '') : terceraLocal(texto, nombre, art);
+  session.tercera = t3;
+  who.textContent = 'Desde lejos'; who.style.opacity = 1;
+  await reveal(narr, t3, '', 110); await wait(6000);
+  while (D.k < .97 && !skipFlag) await sleep(100);
+  if (skipFlag) { gsap.killTweensOf(D); gsap.to(D, { k: 1, duration: 1.4, ease: 'power2.inOut' }); }
+  $('#skip').classList.remove('on'); skipFlag = false;
+  await sleep(600); who.style.opacity = 0; await dissolve(narr);
+
+  // 4. ¿Qué le dirías?
+  $('#p2t').textContent = `Si vieras a ${quien()} ahí abajo, ¿qué le dirías?`;
+  $('#p2').classList.remove('hide'); setTimeout(() => $('#consejo').focus(), 700);
+});
+
+$('#p2').addEventListener('submit', async (e) => {
+  e.preventDefault(); const consejo = $('#consejo').value.trim(); if (!consejo) return;
+  session.consejo = consejo; $('#p2').classList.add('hide');
+  const log = store.get('et-dron-log', []); log.unshift(session); store.set('et-dron-log', log.slice(0, 50));
+  who.textContent = 'Tu consejo'; who.style.opacity = 1; reveal(narr, consejo, 'first', 60);
+  // la luz baja en espiral desde la cámara hasta la figura
+  orb.visible = trail.visible = true; orbLight.intensity = 6;
+  const start = cam.position.clone().add(new THREE.Vector3(0, -2, 0)), end = new THREE.Vector3(FIG.x, FIG.y + 1.3, FIG.z);
+  for (let i = 0; i < TRAIL; i++) trailPos.set([start.x, start.y, start.z], i * 3);
+  chime([392, 523.25, 659.25]);
+  await new Promise((r) => gsap.to({ k: 0 }, { k: 1, duration: reduceMotion ? .01 : 9, ease: 'power2.inOut', onUpdate() {
+    const k = this.targets()[0].k, a = k * Math.PI * 5, rad = (1 - k) * 14;
+    orb.position.lerpVectors(start, end, k).add(new THREE.Vector3(Math.cos(a) * rad, 0, Math.sin(a) * rad));
+    trailPos.copyWithin(3, 0, (TRAIL - 1) * 3); trailPos.set([orb.position.x, orb.position.y, orb.position.z], 0); trailGeo.attributes.position.needsUpdate = true;
+    D.k = 1 - k * .82;
+  }, onComplete: r }));
+  // llegada: la escena amanece
+  chime(); who.style.opacity = 0; await dissolve(narr);
+  gsap.to(orb.scale, { x: 3, y: 3, z: 3, duration: 1.2, ease: 'expo.out' });
+  gsap.to(orbLight, { intensity: 0, duration: 4, delay: .6, onComplete: () => { orb.visible = false; trail.visible = false; } });
+  gsap.to(orbHalo.material, { opacity: 0, duration: 3, delay: .8 });
+  gsap.to(lantern, { intensity: 8, distance: 12, duration: 3 });
+  gsap.to(ffMat, { opacity: .95, duration: 4 });
+  gsap.to(dawn, { k: 1, duration: reduceMotion ? .01 : 7, ease: 'sine.inOut' });
+  setPad(1, .05);
+  await sleep(reduceMotion ? 0 : 4200);
+  hud.classList.remove('on');
+  $('#fq').textContent = consejo;
+  $('#fs').textContent = `Ahora léelo otra vez, despacio, como si fuera para ti. Porque lo es.`;
+  $('.stage').classList.add('low'); $('#p3').classList.remove('hide');
+});
+
+$('#again').onclick = () => location.reload();
+$('#logbtn').onclick = () => {
+  const L = $('#log'), log = store.get('et-dron-log', []);
+  L.innerHTML = log.length ? log.map((s) => `<div><b>${esc(s.fecha)}</b>${esc(s.tercera || s.texto)}<br><i style="color:#ffc9a0">— ${esc(s.consejo || '')}</i></div>`).join('') : '<div>Tu bitácora está vacía.</div>';
+  L.classList.toggle('on');
+};
+
+/* ================= BUCLE ================= */
+const dawn = { k: 0 };
+const clock = new THREE.Clock(), tmpC = new THREE.Color();
+const altEl = $('#alt'), distEl = $('#dist'), altBar = $('#altbar');
+renderer.setAnimationLoop(() => {
+  const t = clock.getElapsedTime();
+  if (mode === 'idle') { idle(t); cam.position.lerp(shot.pos, .05); cam.lookAt(shot.look); }
+  else if (mode === 'drone') {
+    droneShot(D.k);
+    bob.set(Math.sin(t * .9) * .04, Math.sin(t * 1.3) * .05, 0).multiplyScalar(1 + D.k * 6);
+    cam.position.copy(shot.pos).add(bob); cam.lookAt(shot.look);
+  }
+  // HUD
+  if (mode !== 'idle') {
+    const alt = cam.position.y - FIG.y, dist = cam.position.distanceTo(FIG);
+    altEl.textContent = (alt < 10 ? alt.toFixed(1) : Math.round(alt)) + ' m'; distEl.textContent = 'DIST ' + (dist < 10 ? dist.toFixed(1) : Math.round(dist)) + ' m';
+    altBar.style.top = (100 - clamp(alt / 125) * 100) + '%';
+  }
+  // cielo: atardecer -> amanecer
+  const k = dawn.k;
+  for (const key of ['top', 'mid', 'hor']) skyU[key].value.copy(SKY.dusk[key]).lerp(SKY.dawn[key], k);
+  skyU.sunCol.value.copy(SKY.dusk.sun).lerp(SKY.dawn.sun, k); skyU.stars.value = 1 - k;
+  scene.fog.color.copy(SKY.dusk.fog).lerp(SKY.dawn.fog, k); scene.fog.density = .0065 - k * .0025;
+  sunDir.set(-1, .08 + k * .25, -.55).normalize(); skyU.sunDir.value.copy(sunDir); sun.position.copy(sunDir).multiplyScalar(120);
+  sun.color.copy(skyU.sunCol.value); sun.intensity = 2.2 + k * 1.2; hemi.intensity = .8 + k * .5;
+  water.material.color.set('#28345a').lerp(tmpC.set('#4a5f8c'), k); water.material.metalness = .85 - k * .45; water.material.roughness = .32 + k * .3;
+  // luciérnagas
+  if (ffMat.opacity > 0) {
+    const p = ffGeo.attributes.position;
+    for (let i = 0; i < FF; i++) { const s = ffSeed[i], x = p.getX(i), z = p.getZ(i); p.setY(i, heightAt(x, z) + .6 + Math.sin(t * .8 + s) * .5 + 1.2 * ((s % 1))); p.setX(i, x + Math.sin(t * .3 + s) * .01); }
+    p.needsUpdate = true; ffMat.size = .35 + Math.sin(t * 3) * .05;
+  }
+  lanternMesh.material.color.setHSL(.08, 1, .7 + Math.sin(t * 7) * .04);
+  composer.render();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tu yo de 2031 — EscapeThor</title>
+<meta name="theme-color" content="#140e0b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=JetBrains+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/base.css">
+<style>
+/* IDEA: correspondencia con alguien que ya pasó por esta noche. Escritorio de madera a la luz de una vela,
+   papel crema, tinta violeta, lacre rojo. Lento a propósito: una carta no es un chat. */
+:root{--accent:#f2c9a0;--inkp:#2b2440;--paper:#f5ead6;--wax:#a8302a}
+html,body{min-height:100%;background:#140e0b}
+body{color:#efe4d6;overflow-x:hidden}
+#dust{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.room{position:fixed;inset:0;z-index:0;background:radial-gradient(70% 60% at 50% 30%,rgba(255,180,110,.18),transparent 70%),radial-gradient(120% 80% at 50% 120%,#2a1a12,#140e0b 60%)}
+.wood{position:fixed;inset:0;z-index:0;opacity:.18;background:repeating-linear-gradient(92deg,rgba(0,0,0,.25) 0 2px,transparent 2px 9px),repeating-linear-gradient(88deg,rgba(255,200,150,.05) 0 1px,transparent 1px 23px)}
+main{position:relative;z-index:2;min-height:100svh;padding:84px 18px 60px}
+
+/* ---- Cuestionario ---- */
+.quiz{max-width:640px;margin:6vh auto 0}
+.quiz header h1{margin:8px 0 6px;font:300 clamp(44px,7vw,74px)/.95 var(--f-display);letter-spacing:-.035em}
+.quiz header h1 em{font-style:italic;color:var(--accent)}
+.quiz header p{color:#cdbfae;margin:0 0 30px;max-width:46ch}
+.steps{position:relative;min-height:290px;overflow:hidden;padding:2px}
+.step{position:absolute;inset:0;opacity:0;transform:translateX(30px);pointer-events:none;transition:opacity .6s var(--ease),transform .6s var(--ease)}
+.step.on{opacity:1;transform:none;pointer-events:auto}
+.step.out{opacity:0;transform:translateX(-30px)}
+.step label.q{display:block;font:300 clamp(24px,3.4vw,34px)/1.2 var(--f-display);margin-bottom:16px}
+.step .hint{color:#a8998a;font-size:13px;margin:10px 0 0}
+.step .et-field{background:rgba(255,240,220,.05);border-color:rgba(242,201,160,.22);font-size:17px}
+.step textarea.et-field{min-height:120px}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.choices button{height:48px;padding:0 18px;border-radius:999px;border:1px solid rgba(242,201,160,.25);background:transparent;cursor:pointer}
+.choices button[aria-pressed="true"]{background:var(--accent);color:#1d140e;border-color:transparent;font-weight:600}
+.qnav{display:flex;justify-content:space-between;align-items:center;margin-top:24px}
+.qnav{gap:10px}.prog{display:flex;gap:5px;flex:1;min-width:0;justify-content:center}.prog i{width:22px;height:3px;border-radius:3px;background:rgba(242,201,160,.18);transition:background .4s}.prog i.on{background:var(--accent)}
+.privacy{margin-top:34px;font-size:12px;color:#8f8173;max-width:56ch}
+
+/* ---- Viaje ---- */
+.warp{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#0c0806;opacity:0;pointer-events:none;transition:opacity .6s}
+.warp.on{opacity:1;pointer-events:auto}
+.warp canvas{position:absolute;inset:0;width:100%;height:100%}
+.warp .yr{position:relative;font:300 clamp(80px,18vw,220px)/1 var(--f-display);letter-spacing:-.04em;color:#fff2e0;text-shadow:0 0 60px rgba(255,190,120,.6);font-variant-numeric:tabular-nums}
+.warp small{position:absolute;bottom:18%;left:0;right:0;text-align:center;font:500 11px var(--f-mono);letter-spacing:.4em;color:var(--accent);text-transform:uppercase}
+
+/* ---- Buzón ---- */
+.desk{display:none;max-width:1180px;margin:0 auto;grid-template-columns:280px 1fr;gap:34px;align-items:start}
+.desk.on{display:grid}
+.side{position:sticky;top:84px}
+.side h2{margin:0 0 4px;font:300 30px/1 var(--f-display)}
+.side h2 em{font-style:italic;color:var(--accent)}
+.side .next{font:500 10.5px var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:#a8998a;margin:10px 0 18px}
+.side .next b{color:var(--accent)}
+.thread{display:flex;flex-direction:column;gap:6px;max-height:52svh;overflow:auto;padding-right:6px}
+.thread button{display:flex;gap:12px;align-items:center;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid transparent;background:transparent;cursor:pointer;color:#e6d8c8}
+.thread button:hover{background:rgba(255,240,220,.04)}
+.thread button[aria-current="true"]{border-color:rgba(242,201,160,.35);background:rgba(255,240,220,.06)}
+.thread .ic{width:30px;height:22px;flex:none;position:relative;border-radius:3px;background:#e9dcc4}
+.thread .ic::after{content:"";position:absolute;inset:0;clip-path:polygon(0 0,100% 0,50% 60%);background:#d8c6a6}
+.thread .ic.me{background:#3a2e4f}.thread .ic.me::after{background:#4c3d66}
+.thread .ic.new::before{content:"";position:absolute;right:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--wax);z-index:1}
+.thread span b{display:block;font-weight:500;font-size:13.5px}
+.thread span small{font:400 10.5px var(--f-mono);color:#a8998a}
+.tools{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px}
+.tools button{height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(242,201,160,.2);background:transparent;cursor:pointer;font-size:12px;color:#cdbfae}
+.ai{margin-top:18px;font-size:11.5px;color:#8f8173;line-height:1.5}
+.ai b{color:#cdbfae;font-weight:500}
+
+.stagewrap{min-height:70svh;display:flex;flex-direction:column;align-items:center}
+.paper{position:relative;width:min(700px,100%);padding:clamp(28px,6vw,64px) clamp(24px,6vw,72px) 54px;background:linear-gradient(175deg,#f8efdd,#efe0c4);color:var(--inkp);border-radius:3px;box-shadow:0 1px 0 #fff8 inset,0 40px 80px -20px rgba(0,0,0,.7),0 0 0 1px rgba(80,50,20,.08);transform-origin:50% 0}
+.paper::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.paper::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 0%,transparent 60%,rgba(120,80,40,.18))}
+.paper.me{background:linear-gradient(175deg,#2c2338,#231c2e);color:#eee4ff}
+.paper .meta{padding-right:76px;display:flex;justify-content:space-between;font:500 10px var(--f-mono);letter-spacing:.18em;text-transform:uppercase;opacity:.55;margin-bottom:26px}
+.paper .body{font:400 19px/1.7 var(--f-display);font-variation-settings:"opsz" 18;white-space:pre-wrap;overflow-wrap:anywhere}
+.paper .body p{margin:0 0 1em}
+.paper .body p:first-child{font-style:italic;font-size:22px}
+.paper .body .w{opacity:0;filter:blur(4px);transition:opacity .5s,filter .5s}
+.paper .body .w.v{opacity:1;filter:none}
+.paper .sig{font:700 30px/1 Caveat,cursive;color:#5a3a7a;margin-top:10px;text-align:right}
+.paper.me .sig{color:#c9b6ff}
+.paper .stamp{position:absolute;right:26px;top:22px;width:62px;height:72px;border:2px dashed rgba(90,60,30,.35);display:grid;place-items:center;font:500 9px var(--f-mono);letter-spacing:.1em;color:rgba(90,60,30,.55);text-align:center;line-height:1.3;transform:rotate(4deg)}
+.paper.me .stamp{display:none}
+.reply{width:min(700px,100%);margin-top:26px}
+.reply textarea{min-height:140px;background:rgba(255,240,220,.05);border-color:rgba(242,201,160,.22);font:400 17px/1.6 var(--f-display)}
+.reply .row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+.reply .row span{font-size:12px;color:#8f8173;max-width:44ch}
+.writing{margin:20px 0;font:italic 300 18px var(--f-display);color:var(--accent);display:none;align-items:center;gap:10px}
+.writing.on{display:flex}
+.writing svg{width:26px;animation:quill 1.2s ease-in-out infinite}
+@keyframes quill{50%{transform:translate(6px,-2px) rotate(8deg)}}
+
+/* Sobre */
+.env{position:relative;width:min(420px,86vw);aspect-ratio:1.6;margin:8vh auto 0;cursor:pointer;filter:drop-shadow(0 30px 40px rgba(0,0,0,.6));display:none}
+.env.on{display:block}
+.env .b{position:absolute;inset:0;background:linear-gradient(160deg,#efe1c6,#e0cba6);border-radius:4px}
+.env .l,.env .r{position:absolute;top:0;bottom:0;width:52%;background:linear-gradient(160deg,#e7d6b6,#d8c29c)}
+.env .l{left:0;clip-path:polygon(0 0,100% 50%,0 100%)}.env .r{right:0;clip-path:polygon(100% 0,0 50%,100% 100%)}
+.env .bt{position:absolute;left:0;right:0;bottom:0;height:56%;background:linear-gradient(0deg,#e9d8b8,#dcc6a0);clip-path:polygon(0 100%,50% 0,100% 100%)}
+.env .f{position:absolute;left:0;right:0;top:0;height:58%;background:linear-gradient(180deg,#e3cfac,#d6bf96);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:50% 0;transition:transform .9s var(--ease);z-index:3}
+.env.open .f{transform:rotateX(180deg)}
+.env .seal{position:absolute;left:50%;top:52%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;z-index:4;background:radial-gradient(circle at 35% 30%,#d4554c,var(--wax) 55%,#6e1a17);box-shadow:0 3px 8px rgba(0,0,0,.4),inset 0 -3px 6px rgba(0,0,0,.3);display:grid;place-items:center;font:italic 500 18px var(--f-display);color:#f6c9b8;transition:opacity .4s,transform .6s var(--ease)}
+.env .seal::before{content:"";position:absolute;inset:8px;border-radius:50%;border:1px solid rgba(255,210,190,.4)}
+.env.open .seal{opacity:0;transform:scale(1.4)}
+.env .to{position:absolute;left:0;right:0;bottom:12%;text-align:center;z-index:2;font:700 22px Caveat,cursive;color:#5a3a2a;opacity:.8}
+.envcap{text-align:center;margin-top:22px;font:500 11px var(--f-mono);letter-spacing:.3em;text-transform:uppercase;color:var(--accent);display:none}
+.envcap.on{display:block;animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.4}}
+.confirm{display:none;gap:8px;align-items:center;margin-top:10px;font-size:12px;color:#e6a59d}
+.confirm.on{display:flex}
+.edit{display:none;margin-top:14px}
+.edit.on{display:block}
+@media (max-width:560px){.prog i{width:12px}.steps{min-height:340px}.qnav .et-btn{padding:0 16px}}
+@media (max-width:860px){.desk{grid-template-columns:1fr}.side{position:static}.thread{max-height:none;flex-direction:row;overflow:auto}.thread button{flex:none}}
+</style>
+</head>
+<body>
+<div class="room"></div><div class="wood"></div>
+<canvas id="dust" aria-hidden="true"></canvas>
+<a class="et-back" href="/" aria-label="Volver al mazo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 6l-6 6 6 6"/></svg><span>Volver al <b>mazo</b></span></a>
+
+<main>
+  <section class="quiz" id="quiz" hidden>
+    <header>
+      <span class="et-kicker">VII · Continuidad con el yo futuro, Hal Hershfield</span>
+      <h1>Tu yo de <em id="yr1">2031</em></h1>
+      <p>Responde unas preguntas. Con eso, tu yo de cinco años adelante te escribirá cartas cada cierto tiempo, recordará lo que le cuentes y te hablará como alguien que ya pasó por esta noche.</p>
+    </header>
+    <form id="qform" autocomplete="off">
+      <div class="steps" id="steps"></div>
+      <div class="qnav"><button class="et-btn" type="button" id="qback">Atrás</button><div class="prog" id="prog"></div><button class="et-btn pri" type="submit" id="qnext">Siguiente</button></div>
+    </form>
+    <p class="privacy">Tus respuestas y cartas se guardan solo en este dispositivo. Para escribir cada carta se envían, sin tu nombre de usuario ni datos de contacto, al modelo de IA configurado en el servidor.</p>
+  </section>
+
+  <section class="desk" id="desk">
+    <aside class="side">
+      <h2>Tu <em>correspondencia</em></h2>
+      <div class="next" id="next"></div>
+      <div class="thread" id="thread"></div>
+      <div class="tools">
+        <button type="button" id="tEdit">Lo que sabe de ti</button>
+        <button type="button" id="tNow">Pedir una carta ahora</button>
+        <button type="button" id="tDel">Empezar de cero</button>
+      </div>
+      <div class="confirm" id="confirm">¿Borrar todas las cartas y respuestas? <button class="et-btn" style="height:32px;padding:0 12px;font-size:12px" id="cYes" type="button">Sí, borrar</button><button class="et-btn" style="height:32px;padding:0 12px;font-size:12px" id="cNo" type="button">No</button></div>
+      <form class="edit" id="edit"></form>
+      <p class="ai" id="ai"></p>
+    </aside>
+    <div class="stagewrap">
+      <div class="env" id="env" role="button" tabindex="0" aria-label="Abrir la carta"><div class="b"></div><div class="l"></div><div class="r"></div><div class="bt"></div><div class="to" id="envto"></div><div class="f"></div><div class="seal" id="seal">31</div></div>
+      <div class="envcap" id="envcap">Llegó una carta. Tócala para abrirla.</div>
+      <article class="paper" id="paper" hidden>
+        <div class="stamp" id="stamp"></div>
+        <div class="meta"><span id="pfrom"></span><span id="pdate"></span></div>
+        <div class="body" id="pbody"></div>
+        <div class="sig" id="psig"></div>
+      </article>
+      <div class="writing" id="writing"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M27 4C17 6 10 14 7 24l-2 5 4-3c9-3 16-11 18-22z"/><path d="M7 24 18 13"/></svg><span id="wtext">Tu yo de 2031 está escribiendo…</span></div>
+      <form class="reply" id="reply" hidden autocomplete="off">
+        <label class="et-label" for="rtext">Respóndele</label>
+        <textarea class="et-field" id="rtext" maxlength="2000" placeholder="Cuéntale cómo vas, qué pasó desde la última carta, qué te preguntas…"></textarea>
+        <div class="row"><span>Recordará lo que le cuentes en las próximas cartas.</span><button class="et-btn pri" type="submit">Enviar al futuro</button></div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<div class="warp" id="warp" aria-hidden="true"><canvas id="warpc"></canvas><div class="yr" id="wyr">2026</div><small id="wcap">Enviando al futuro</small></div>
+
+<script src="/vendor/gsap.min.js"></script>
+<script type="module">
+import { $, $$, store, ia, iaStatus, sleep, esc, fechaHoy, reduceMotion } from '/assets/et.js';
+
+const YEAR = new Date().getFullYear(), FUT = YEAR + 5;
+$('#yr1').textContent = FUT; $('#seal').textContent = String(FUT).slice(2); document.title = `Tu yo de ${FUT} — EscapeThor`;
+const KEY = 'et-futuro';
+let S = store.get(KEY, null); // { perfil, cartas:[{id,de,texto,fecha,ts,leida}], recuerdos:[], cada, proxima }
+const save = () => store.set(KEY, S);
+
+/* ============ POLVO EN LA LUZ ============ */
+{
+  const c = $('#dust'), g = c.getContext('2d'); let W, H; const P = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + .3, s: Math.random() * .3 + .05, p: Math.random() * 6 }));
+  const rs = () => { W = c.width = innerWidth; H = c.height = innerHeight; }; addEventListener('resize', rs); rs();
+  (function f(t) { g.clearRect(0, 0, W, H); for (const d of P) { d.y -= d.s / H * 16; d.x += Math.sin(t / 3000 + d.p) / W * 6; if (d.y < -.02) d.y = 1.02; const inBeam = Math.exp(-((d.x - .5) ** 2) / .06); g.globalAlpha = (.15 + .6 * inBeam) * (.6 + .4 * Math.sin(t / 700 + d.p)); g.fillStyle = '#ffd9a8'; g.beginPath(); g.arc(d.x * W, d.y * H, d.r, 0, 7); g.fill(); } if (!reduceMotion) requestAnimationFrame(f); })(0);
+}
+
+/* ============ CUESTIONARIO ============ */
+const Q = [
+  { k: 'nombre', q: '¿Cómo te llamas?', type: 'text', ph: 'Inge', req: true, extra: 'saludo' },
+  { k: 'edad', q: '¿Cuántos años tienes hoy? ¿Y desde dónde escribes?', type: 'duo' },
+  { k: 'noche', q: '¿Qué te quita el sueño esta noche?', type: 'area', ph: 'Sin filtro. Nadie más lo va a leer.', req: true },
+  { k: 'ama', q: '¿Qué amas hacer, aunque últimamente no lo hagas?', type: 'area', ph: 'Tocar guitarra, caminar de noche, programar cosas raras…' },
+  { k: 'distinto', q: '¿Qué te gustaría que fuera distinto dentro de cinco años?', type: 'area', ph: 'No tiene que ser grande.' },
+  { k: 'persona', q: '¿Quién es alguien importante para ti?', type: 'text', ph: 'Mi mamá, mi hermano, una amiga…' },
+  { k: 'valor', q: '¿Qué quieres sostener pase lo que pase?', type: 'text', ph: 'La honestidad, la curiosidad, la ternura…' },
+  { k: 'cada', q: '¿Cada cuánto quieres recibir una carta?', type: 'choice', opts: [['1', 'Cada día'], ['3', 'Cada tres días'], ['7', 'Cada semana']] },
+];
+let qi = 0; const ans = { saludo: 'Querido', cada: '3' };
+function buildQuiz() {
+  $('#steps').innerHTML = Q.map((s, i) => {
+    let f = '';
+    if (s.type === 'text') f = `<input class="et-field" id="f_${s.k}" maxlength="80" placeholder="${s.ph || ''}">`;
+    if (s.type === 'area') f = `<textarea class="et-field" id="f_${s.k}" maxlength="700" placeholder="${s.ph || ''}"></textarea>`;
+    if (s.type === 'duo') f = `<div style="display:grid;grid-template-columns:120px 1fr;gap:10px"><input class="et-field" id="f_edad" inputmode="numeric" maxlength="3" placeholder="Edad"><input class="et-field" id="f_ciudad" maxlength="60" placeholder="Ciudad"></div>`;
+    if (s.type === 'choice') f = `<div class="choices" data-k="${s.k}">${s.opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${ans[s.k] === v}">${l}</button>`).join('')}</div>`;
+    if (s.extra === 'saludo') f += `<p class="hint">¿Cómo quieres que te salude?</p><div class="choices" data-k="saludo" style="margin-top:8px">${['Querido', 'Querida', 'Queride'].map((v) => `<button type="button" data-v="${v}" aria-pressed="${ans.saludo === v}">${v}</button>`).join('')}</div>`;
+    return `<div class="step${i === 0 ? ' on' : ''}" data-i="${i}"><label class="q" for="f_${s.k === 'edad' ? 'edad' : s.k}">${s.q}</label>${f}${s.req ? '' : '<p class="hint">Puedes dejarlo en blanco.</p>'}</div>`;
+  }).join('');
+  $('#prog').innerHTML = Q.map(() => '<i></i>').join('');
+  $$('.choices').forEach((ch) => $$('button', ch).forEach((b) => b.onclick = () => { ans[ch.dataset.k] = b.dataset.v; $$('button', ch).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
+  paintStep();
+}
+function paintStep() {
+  $$('.step').forEach((s, i) => { s.classList.toggle('on', i === qi); s.classList.toggle('out', i < qi); });
+  $$('#prog i').forEach((p, i) => p.classList.toggle('on', i <= qi));
+  $('#qback').style.visibility = qi ? 'visible' : 'hidden';
+  $('#qnext').textContent = qi === Q.length - 1 ? 'Sellar y enviar al futuro' : 'Siguiente';
+  setTimeout(() => $('.step.on input, .step.on textarea')?.focus(), 350);
+}
+function readStep() {
+  const s = Q[qi];
+  if (s.type === 'duo') { ans.edad = $('#f_edad').value.trim(); ans.ciudad = $('#f_ciudad').value.trim(); return true; }
+  if (s.type === 'choice') return true;
+  const v = $('#f_' + s.k).value.trim(); if (s.req && !v) { $('#f_' + s.k).focus(); return false; } ans[s.k] = v; return true;
+}
+$('#qback').onclick = () => { if (qi) { qi--; paintStep(); } };
+$('#qform').addEventListener('submit', async (e) => {
+  e.preventDefault(); if (!readStep()) return;
+  if (qi < Q.length - 1) { qi++; paintStep(); return; }
+  const { cada, ...perfil } = ans;
+  S = { perfil, cartas: [], recuerdos: [], cada: +cada, proxima: 0 }; save();
+  await warp();
+  $('#quiz').hidden = true; showDesk(); newLetter('primera');
+});
+
+/* ============ VIAJE EN EL TIEMPO ============ */
+async function warp() {
+  const w = $('#warp'), c = $('#warpc'), g = c.getContext('2d'); w.classList.add('on'); c.width = innerWidth; c.height = innerHeight;
+  const P = Array.from({ length: 400 }, () => ({ a: Math.random() * 6.28, r: Math.random() * 40, v: 2 + Math.random() * 8 }));
+  let run = true, sp = { v: .2 };
+  (function f() { if (!run) return; g.fillStyle = 'rgba(12,8,6,.25)'; g.fillRect(0, 0, c.width, c.height); const cx = c.width / 2, cy = c.height / 2;
+    for (const p of P) { const r0 = p.r; p.r += p.v * sp.v * (1 + p.r / 120); if (p.r > Math.max(c.width, c.height)) p.r = Math.random() * 30; g.strokeStyle = `rgba(255,${190 + Math.random() * 50},140,${Math.min(1, p.r / 300)})`; g.lineWidth = 1 + p.r / 400; g.beginPath(); g.moveTo(cx + Math.cos(p.a) * r0, cy + Math.sin(p.a) * r0); g.lineTo(cx + Math.cos(p.a) * p.r, cy + Math.sin(p.a) * p.r); g.stroke(); }
+    requestAnimationFrame(f); })();
+  const yr = { v: YEAR }; $('#wcap').textContent = 'Enviando al futuro';
+  await gsap.timeline().to(sp, { v: 3, duration: 1.4, ease: 'power2.in' }).to(yr, { v: FUT, duration: reduceMotion ? .01 : 2.6, ease: 'power1.inOut', onUpdate: () => $('#wyr').textContent = Math.round(yr.v) }, '<.4').to(sp, { v: .1, duration: 1, ease: 'power3.out' });
+  $('#wcap').textContent = 'Tu carta llegó. Ahora te responden.'; await sleep(1100);
+  run = false; w.classList.remove('on');
+}
+
+/* ============ CARTAS ============ */
+let cur = null;
+function nombre() { return S?.perfil?.nombre || 'tú'; }
+function dueIn() { return S.proxima ? S.proxima - Date.now() : 0; }
+function fmtDue(ms) { if (ms <= 0) return 'hoy'; const h = Math.ceil(ms / 36e5); return h < 24 ? `en ${h} hora${h > 1 ? 's' : ''}` : `en ${Math.ceil(h / 24)} día${Math.ceil(h / 24) > 1 ? 's' : ''}`; }
+function renderThread() {
+  $('#thread').innerHTML = S.cartas.map((m, i) => `<button type="button" data-i="${i}" aria-current="${cur === i}"><span class="ic ${m.de === 'yo' ? 'me' : ''} ${m.de !== 'yo' && !m.leida ? 'new' : ''}"></span><span><b>${m.de === 'yo' ? 'Tu respuesta' : 'Carta de ' + FUT}</b><small>${esc(m.fecha)}</small></span></button>`).reverse().join('');
+  $$('#thread button').forEach((b) => b.onclick = () => openLetter(+b.dataset.i, false));
+  $('#next').innerHTML = S.cartas.length ? `Próxima carta <b>${fmtDue(dueIn())}</b>${S.proxima ? ' · ' + new Date(S.proxima).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }) : ''}<br><button type="button" id="ics" style="margin-top:8px;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(242,201,160,.3);background:transparent;color:#f2c9a0;cursor:pointer;font:500 10px var(--f-mono);letter-spacing:.12em;text-transform:uppercase">Recordármelo en mi calendario</button>` : '';
+  const ib = $('#ics'); if (ib) ib.onclick = ics;
+}
+async function showDesk() {
+  $('#desk').classList.add('on'); renderThread();
+  const st = await iaStatus();
+  $('#ai').innerHTML = st.provider ? `Cartas escritas con <b>${st.provider === 'claude' ? 'Claude' : 'OpenRouter'}</b>${st.model ? ' (' + esc(st.model) + ')' : ''}. Pueden equivocarse: tú sabes más de tu vida que cualquier modelo.` : `Estas cartas salen de tus propias respuestas, <b>sin IA</b>.`;
+}
+function letterHTML(text) {
+  const paras = text.trim().split(/\n\s*\n|\n(?=[A-ZÁÉÍÓÚÑ¿¡])/).map((p) => p.trim()).filter(Boolean);
+  let sig = ''; const last = paras[paras.length - 1]; if (/^(tú|tu|—|-)\b.*\d{4}/i.test(last) || /desde \d{4}/i.test(last)) { sig = paras.pop(); }
+  return { html: paras.map((p) => `<p>${p.split(/(\s+)/).map((w) => /\s+/.test(w) ? w : `<span class="w">${esc(w)}</span>`).join('')}</p>`).join(''), sig };
+}
+async function openLetter(i, animate) {
+  cur = i; const m = S.cartas[i]; const me = m.de === 'yo';
+  const P = $('#paper'); P.hidden = false; P.classList.toggle('me', me);
+  $('#pfrom').textContent = me ? `De ${nombre()}, ${YEAR}` : `De ti, desde ${FUT}`; $('#pdate').textContent = m.fecha;
+  $('#stamp').innerHTML = `CORREO<br>${FUT}<br>&#9733;`;
+  const { html, sig } = letterHTML(m.texto); $('#pbody').innerHTML = html; $('#psig').textContent = me ? nombre() : (sig || `Tú, desde ${FUT}`);
+  if (!me && !m.leida) { m.leida = true; save(); }
+  renderThread(); $('#reply').hidden = me || i !== lastFutureIndex();
+  const words = $$('#pbody .w');
+  if (animate && !reduceMotion) { gsap.fromTo(P, { opacity: 0, y: 40, rotateX: 18 }, { opacity: 1, y: 0, rotateX: 0, duration: 1.1, ease: 'power3.out' }); for (let k = 0; k < words.length; k++) { words[k].classList.add('v'); if (k % 2 === 0) await sleep(28); } }
+  else words.forEach((w) => w.classList.add('v'));
+}
+const lastFutureIndex = () => { for (let i = S.cartas.length - 1; i >= 0; i--) if (S.cartas[i].de !== 'yo') return i; return -1; };
+
+async function newLetter(motivo) {
+  $('#paper').hidden = true; $('#reply').hidden = true;
+  $('#wtext').textContent = `Tu yo de ${FUT} está escribiendo…`; $('#writing').classList.add('on');
+  const body = { mode: 'carta', motivo, perfil: S.perfil, recuerdos: S.recuerdos, historial: S.cartas.slice(-6).map(({ de, texto, fecha }) => ({ de, texto, fecha })) };
+  const [res] = await Promise.all([ia(body, { timeout: 55000 }), sleep(2200)]);
+  let texto = res && res.texto, nota = '';
+  if (!texto) { texto = plantilla(motivo); if (res && res.error) nota = res.error; }
+  $('#writing').classList.remove('on');
+  S.cartas.push({ id: Date.now().toString(36), de: 'futuro', texto, fecha: fechaHoy(), ts: Date.now(), leida: false });
+  S.proxima = Date.now() + S.cada * 864e5; save();
+  if (nota) $('#ai').insertAdjacentHTML('afterbegin', `<span style="color:#e6a59d">${esc(nota)}. Esta carta salió de tus respuestas, sin IA.</span><br>`);
+  arrive(S.cartas.length - 1);
+}
+function arrive(i) {
+  renderThread(); const env = $('#env'); $('#envto').textContent = 'Para ' + nombre(); env.classList.remove('open'); env.classList.add('on'); $('#envcap').classList.add('on'); $('#paper').hidden = true; $('#reply').hidden = true;
+  if (!reduceMotion) gsap.fromTo(env, { y: -60, opacity: 0, rotate: -6 }, { y: 0, opacity: 1, rotate: 0, duration: 1.2, ease: 'back.out(1.4)' });
+  const open = async () => { env.onclick = env.onkeydown = null; env.classList.add('open'); $('#envcap').classList.remove('on'); chime(); await sleep(800); gsap.to(env, { y: 40, opacity: 0, duration: .5, onComplete: () => env.classList.remove('on') }); await sleep(450); openLetter(i, true); };
+  env.onclick = open; env.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+}
+
+$('#reply').addEventListener('submit', async (e) => {
+  e.preventDefault(); const t = $('#rtext').value.trim(); if (!t) return;
+  S.cartas.push({ id: Date.now().toString(36), de: 'yo', texto: t, fecha: fechaHoy(), ts: Date.now(), leida: true });
+  S.recuerdos.push({ texto: t.slice(0, 700), fecha: fechaHoy() }); S.recuerdos = S.recuerdos.slice(-20); save();
+  $('#rtext').value = ''; await openLetter(S.cartas.length - 1, false);
+  window.scrollTo({ top: 0, behavior: 'smooth' }); await sleep(1500); newLetter('respuesta');
+});
+$('#tNow').onclick = () => newLetter('pedida');
+$('#tDel').onclick = () => $('#confirm').classList.add('on');
+$('#cNo').onclick = () => $('#confirm').classList.remove('on');
+$('#cYes').onclick = () => { localStorage.removeItem(KEY); location.reload(); };
+$('#tEdit').onclick = () => {
+  const E = $('#edit'); if (E.classList.toggle('on')) {
+    const f = [['nombre', 'Nombre'], ['noche', 'Lo que te quita el sueño'], ['ama', 'Lo que amas hacer'], ['distinto', 'Lo que quieres distinto'], ['persona', 'Alguien importante'], ['valor', 'Lo que quieres sostener']];
+    E.innerHTML = f.map(([k, l]) => `<label class="et-label" style="margin-top:10px" for="e_${k}">${l}</label><textarea class="et-field" id="e_${k}" rows="2" maxlength="700">${esc(S.perfil[k] || '')}</textarea>`).join('') + `<button class="et-btn pri" style="margin-top:12px;height:40px" type="submit">Guardar</button>`;
+  }
+};
+$('#edit').addEventListener('submit', (e) => { e.preventDefault(); $$('#edit textarea').forEach((t) => S.perfil[t.id.slice(2)] = t.value.trim()); save(); $('#edit').classList.remove('on'); });
+
+function ics() {
+  const d = new Date(S.proxima || Date.now() + 864e5), pad = (n) => String(n).padStart(2, '0');
+  const day = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EscapeThor//ES', 'BEGIN:VEVENT', `UID:${Date.now()}@escapethor`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;VALUE=DATE:${day}`, `RRULE:FREQ=DAILY;INTERVAL=${S.cada}`, `SUMMARY:Carta de tu yo de ${FUT}`, `DESCRIPTION:Tienes una carta esperando: ${location.origin}/futuro/`, 'BEGIN:VALARM', 'TRIGGER:PT19H', 'ACTION:DISPLAY', 'DESCRIPTION:Carta de tu yo futuro', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/calendar' })); a.download = 'carta-del-futuro.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ============ PLANTILLAS (sin IA) ============ */
+function plantilla(motivo) {
+  const p = S.perfil, n = p.nombre || 'tú', sal = (p.saludo || 'Hola') + ' ' + n + ',';
+  const cita = (s, k = 140) => { if (!s) return ''; s = s.trim().replace(/[.!?…]+$/, ''); s = s.charAt(0).toLowerCase() + s.slice(1); return '"' + (s.length > k ? s.slice(0, k).replace(/\s+\S*$/, '') + '…' : s) + '"'; };
+  const last = S.recuerdos[S.recuerdos.length - 1]?.texto;
+  const ama2 = p.ama ? cita(p.ama, 80) : '';
+  if (motivo === 'respuesta' && last) return `${sal}
+
+Leí lo que me escribiste: ${cita(last, 180)}. Gracias por contármelo. Me acuerdo de esa época más de lo que crees, y de lo mucho que costaba decir las cosas en voz alta.
+
+No tengo todas las respuestas desde aquí. Lo que sí sé es que hablar de lo que pesa, como acabas de hacerlo, fue de las cosas que más me ayudaron a seguir.${p.valor ? ` Y que no soltar ${p.valor.toLowerCase()} hizo la diferencia.` : ''}
+
+Para esta semana te propongo algo pequeño: elige una sola cosa de lo que me contaste y dale diez minutos. Solo diez. Después me cuentas.
+
+Tú, desde ${FUT}`;
+  const n2 = S.cartas.length, mem = S.recuerdos.length ? S.recuerdos[(n2 * 3) % S.recuerdos.length].texto : null;
+  if (motivo === 'pedida') {
+    const v = [
+      `${sal}\n\nMe pediste una carta y aquí estoy. No sé exactamente qué necesitas oír hoy, así que te digo lo que me habría gustado leer en tu lugar: no tienes que tenerlo todo claro para dar el siguiente paso.\n\n${mem ? `Sigo pensando en lo que me contaste: ${cita(mem, 120)}. ` : ''}Lo que sea que estés cargando ahora, no lo estás cargando mal. Lo estás cargando, que ya es mucho.\n\nHaz una cosa amable contigo antes de dormir y mañana me cuentas cuál fue.\n\nTú, desde ${FUT}`,
+      `${sal}\n\nVolviste a escribirme y eso ya dice algo bueno de ti: buscas apoyo en vez de encerrarte.${p.persona ? ` Haz lo mismo con ${p.persona}, aunque sea con un mensaje corto.` : ''}\n\nDesde aquí te confirmo algo: los días que se sienten eternos se terminan. Este también.\n\n¿Qué es lo más pequeño que podrías hacer hoy para que mañana sea un poco más fácil?\n\nTú, desde ${FUT}`,
+    ];
+    return v[n2 % v.length];
+  }
+  if (motivo === 'periodica') {
+    const v = [
+      `${sal}\n\nHace unos días que no te escribo y quería saber cómo vas. ${mem ? `La última vez me contaste ${cita(mem, 120)}. ¿Cómo sigue eso?` : `Me quedé pensando en lo que te quitaba el sueño: ${cita(p.noche, 120)}.`}\n\nDesde aquí, lo que más recuerdo de esos días no son los momentos difíciles, sino los pequeños gestos que me sostuvieron.${p.persona ? ` Muchos vinieron de ${p.persona}.` : ''}${p.ama ? ` Volver a ${cita(p.ama, 60)} también me ayudó.` : ''}\n\nCuéntame algo bueno que te haya pasado esta semana, aunque sea diminuto.\n\nTú, desde ${FUT}`,
+      `${sal}\n\nPasaron unos días y me acordé de ti, que es una forma rara de acordarme de mí.${mem ? ` Me quedó sonando esto que me escribiste: ${cita(mem, 120)}.` : ''}\n\nTe cuento un secreto de cinco años adelante: casi nada se decidió en una sola noche. Se decidió en martes normales, haciendo un poquito de lo que importaba.${p.valor ? ` Y sosteniendo ${cita(p.valor, 50)} cuando era fácil soltarlo.` : ''}\n\n¿Qué tal estuvo tu semana, de verdad?\n\nTú, desde ${FUT}`,
+      `${sal}\n\nOtra carta desde ${FUT}. Hoy quiero preguntarte menos por los problemas y más por ti: ¿estás durmiendo?, ¿estás comiendo bien?, ¿hablaste con alguien de verdad estos días?\n\n${p.distinto ? `Sé que quieres que esto cambie: ${cita(p.distinto, 90)}. Va a requerir pasos que hoy parecen ridículos de pequeños, y está bien.` : 'Lo importante casi nunca es urgente.'}\n\nEscríbeme cuando puedas. Aquí te leo.\n\nTú, desde ${FUT}`,
+    ];
+    return v[n2 % v.length];
+  }
+  return `${sal}
+
+Te escribo desde ${FUT}. Me acuerdo de esta noche. Me acuerdo de que te quitaba el sueño esto: ${cita(p.noche)}. No voy a decirte que todo se arregló de golpe, porque no fue así, y tú no me lo creerías.
+
+Lo que sí puedo contarte es que esta noche pasó. Y que las cosas que de verdad cambiaron no fueron las enormes, sino las pequeñas que repetimos.${p.ama ? ` Seguir haciendo lo que amas, ${cita(p.ama, 80)}, aunque fuera un poquito, importó mucho.` : ''}${p.distinto ? ` Sobre lo que querías distinto, ${cita(p.distinto, 90)}: se empieza con un paso que hoy parece ridículo de pequeño.` : ''}
+
+${p.persona ? `No te encierres. ${p.persona} te quiere más de lo que a veces alcanzas a ver. ` : ''}Esta semana te pido una sola cosa: dale cinco minutos a algo que te haga bien y escríbeme cómo te fue.
+
+Tú, desde ${FUT}`;
+}
+
+/* ============ SONIDO MÍNIMO ============ */
+let ac; function chime() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (store.get('et-muted', false)) return; [659.25, 783.99, 1046.5].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .12; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.06, t + .02); g.gain.exponentialRampToValueAtTime(.0005, t + 2); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 2.1); }); } catch (e) {} }
+
+/* ============ INICIO ============ */
+if (!S) { $('#quiz').hidden = false; buildQuiz(); }
+else {
+  showDesk();
+  if (S.cartas.length && dueIn() <= 0) newLetter('periodica');
+  else if (S.cartas.length) { const unread = S.cartas.findIndex((m) => m.de !== 'yo' && !m.leida); if (unread >= 0) arrive(unread); else openLetter(lastFutureIndex() >= 0 ? lastFutureIndex() : S.cartas.length - 1, false); }
+  else newLetter('primera');
+}
+</script>
+</body>
+</html>
