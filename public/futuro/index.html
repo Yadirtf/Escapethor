@@ -24,7 +24,7 @@ main{position:relative;z-index:2;min-height:100svh;padding:84px 18px 60px}
 .quiz header h1{margin:8px 0 6px;font:300 clamp(44px,7vw,74px)/.95 var(--f-display);letter-spacing:-.035em}
 .quiz header h1 em{font-style:italic;color:var(--accent)}
 .quiz header p{color:#cdbfae;margin:0 0 30px;max-width:46ch}
-.steps{position:relative;min-height:290px}
+.steps{position:relative;min-height:290px;overflow:hidden;padding:2px}
 .step{position:absolute;inset:0;opacity:0;transform:translateX(30px);pointer-events:none;transition:opacity .6s var(--ease),transform .6s var(--ease)}
 .step.on{opacity:1;transform:none;pointer-events:auto}
 .step.out{opacity:0;transform:translateX(-30px)}
@@ -36,7 +36,7 @@ main{position:relative;z-index:2;min-height:100svh;padding:84px 18px 60px}
 .choices button{height:48px;padding:0 18px;border-radius:999px;border:1px solid rgba(242,201,160,.25);background:transparent;cursor:pointer}
 .choices button[aria-pressed="true"]{background:var(--accent);color:#1d140e;border-color:transparent;font-weight:600}
 .qnav{display:flex;justify-content:space-between;align-items:center;margin-top:24px}
-.prog{display:flex;gap:5px}.prog i{width:22px;height:3px;border-radius:3px;background:rgba(242,201,160,.18);transition:background .4s}.prog i.on{background:var(--accent)}
+.qnav{gap:10px}.prog{display:flex;gap:5px;flex:1;min-width:0;justify-content:center}.prog i{width:22px;height:3px;border-radius:3px;background:rgba(242,201,160,.18);transition:background .4s}.prog i.on{background:var(--accent)}
 .privacy{margin-top:34px;font-size:12px;color:#8f8173;max-width:56ch}
 
 /* ---- Viaje ---- */
@@ -113,6 +113,7 @@ main{position:relative;z-index:2;min-height:100svh;padding:84px 18px 60px}
 .confirm.on{display:flex}
 .edit{display:none;margin-top:14px}
 .edit.on{display:block}
+@media (max-width:560px){.prog i{width:12px}.steps{min-height:340px}.qnav .et-btn{padding:0 16px}}
 @media (max-width:860px){.desk{grid-template-columns:1fr}.side{position:static}.thread{max-height:none;flex-direction:row;overflow:auto}.thread button{flex:none}}
 </style>
 </head>
@@ -258,12 +259,13 @@ function fmtDue(ms) { if (ms <= 0) return 'hoy'; const h = Math.ceil(ms / 36e5);
 function renderThread() {
   $('#thread').innerHTML = S.cartas.map((m, i) => `<button type="button" data-i="${i}" aria-current="${cur === i}"><span class="ic ${m.de === 'yo' ? 'me' : ''} ${m.de !== 'yo' && !m.leida ? 'new' : ''}"></span><span><b>${m.de === 'yo' ? 'Tu respuesta' : 'Carta de ' + FUT}</b><small>${esc(m.fecha)}</small></span></button>`).reverse().join('');
   $$('#thread button').forEach((b) => b.onclick = () => openLetter(+b.dataset.i, false));
-  $('#next').innerHTML = S.cartas.length ? `Próxima carta <b>${fmtDue(dueIn())}</b> · cada ${S.cada === 1 ? 'día' : S.cada + ' días'}` : '';
+  $('#next').innerHTML = S.cartas.length ? `Próxima carta <b>${fmtDue(dueIn())}</b>${S.proxima ? ' · ' + new Date(S.proxima).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }) : ''}<br><button type="button" id="ics" style="margin-top:8px;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(242,201,160,.3);background:transparent;color:#f2c9a0;cursor:pointer;font:500 10px var(--f-mono);letter-spacing:.12em;text-transform:uppercase">Recordármelo en mi calendario</button>` : '';
+  const ib = $('#ics'); if (ib) ib.onclick = ics;
 }
 async function showDesk() {
   $('#desk').classList.add('on'); renderThread();
   const st = await iaStatus();
-  $('#ai').innerHTML = st.provider ? `Cartas escritas con <b>${st.provider === 'claude' ? 'Claude' : 'OpenRouter'}</b>${st.model ? ' (' + esc(st.model) + ')' : ''}. Pueden equivocarse: tú sabes más de tu vida que cualquier modelo.` : `<b>Modo sin IA.</b> Estas cartas salen de plantillas con tus respuestas. Para cartas vivas, configura <b>ANTHROPIC_API_KEY</b> u <b>OPENROUTER_API_KEY</b> en Vercel.`;
+  $('#ai').innerHTML = st.provider ? `Cartas escritas con <b>${st.provider === 'claude' ? 'Claude' : 'OpenRouter'}</b>${st.model ? ' (' + esc(st.model) + ')' : ''}. Pueden equivocarse: tú sabes más de tu vida que cualquier modelo.` : `Estas cartas salen de tus propias respuestas, <b>sin IA</b>.`;
 }
 function letterHTML(text) {
   const paras = text.trim().split(/\n\s*\n|\n(?=[A-ZÁÉÍÓÚÑ¿¡])/).map((p) => p.trim()).filter(Boolean);
@@ -294,7 +296,7 @@ async function newLetter(motivo) {
   $('#writing').classList.remove('on');
   S.cartas.push({ id: Date.now().toString(36), de: 'futuro', texto, fecha: fechaHoy(), ts: Date.now(), leida: false });
   S.proxima = Date.now() + S.cada * 864e5; save();
-  if (nota) $('#ai').insertAdjacentHTML('afterbegin', `<span style="color:#e6a59d">La IA no respondió (${esc(nota)}). Esta carta usa el modo sin IA.</span><br>`);
+  if (nota) $('#ai').insertAdjacentHTML('afterbegin', `<span style="color:#e6a59d">${esc(nota)}. Esta carta salió de tus respuestas, sin IA.</span><br>`);
   arrive(S.cartas.length - 1);
 }
 function arrive(i) {
@@ -311,7 +313,7 @@ $('#reply').addEventListener('submit', async (e) => {
   $('#rtext').value = ''; await openLetter(S.cartas.length - 1, false);
   window.scrollTo({ top: 0, behavior: 'smooth' }); await sleep(1500); newLetter('respuesta');
 });
-$('#tNow').onclick = () => newLetter('periodica');
+$('#tNow').onclick = () => newLetter('pedida');
 $('#tDel').onclick = () => $('#confirm').classList.add('on');
 $('#cNo').onclick = () => $('#confirm').classList.remove('on');
 $('#cYes').onclick = () => { localStorage.removeItem(KEY); location.reload(); };
@@ -323,11 +325,19 @@ $('#tEdit').onclick = () => {
 };
 $('#edit').addEventListener('submit', (e) => { e.preventDefault(); $$('#edit textarea').forEach((t) => S.perfil[t.id.slice(2)] = t.value.trim()); save(); $('#edit').classList.remove('on'); });
 
+function ics() {
+  const d = new Date(S.proxima || Date.now() + 864e5), pad = (n) => String(n).padStart(2, '0');
+  const day = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EscapeThor//ES', 'BEGIN:VEVENT', `UID:${Date.now()}@escapethor`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;VALUE=DATE:${day}`, `RRULE:FREQ=DAILY;INTERVAL=${S.cada}`, `SUMMARY:Carta de tu yo de ${FUT}`, `DESCRIPTION:Tienes una carta esperando: ${location.origin}/futuro/`, 'BEGIN:VALARM', 'TRIGGER:PT19H', 'ACTION:DISPLAY', 'DESCRIPTION:Carta de tu yo futuro', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/calendar' })); a.download = 'carta-del-futuro.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 /* ============ PLANTILLAS (sin IA) ============ */
 function plantilla(motivo) {
   const p = S.perfil, n = p.nombre || 'tú', sal = (p.saludo || 'Hola') + ' ' + n + ',';
   const cita = (s, k = 140) => { if (!s) return ''; s = s.trim().replace(/[.!?…]+$/, ''); s = s.charAt(0).toLowerCase() + s.slice(1); return '"' + (s.length > k ? s.slice(0, k).replace(/\s+\S*$/, '') + '…' : s) + '"'; };
   const last = S.recuerdos[S.recuerdos.length - 1]?.texto;
+  const ama2 = p.ama ? cita(p.ama, 80) : '';
   if (motivo === 'respuesta' && last) return `${sal}
 
 Leí lo que me escribiste: ${cita(last, 180)}. Gracias por contármelo. Me acuerdo de esa época más de lo que crees, y de lo mucho que costaba decir las cosas en voz alta.
@@ -337,15 +347,22 @@ No tengo todas las respuestas desde aquí. Lo que sí sé es que hablar de lo qu
 Para esta semana te propongo algo pequeño: elige una sola cosa de lo que me contaste y dale diez minutos. Solo diez. Después me cuentas.
 
 Tú, desde ${FUT}`;
-  if (motivo === 'periodica') return `${sal}
-
-Hace unos días que no te escribo y quería saber cómo vas. ${last ? `La última vez me contaste ${cita(last, 120)}. ¿Cómo sigue eso?` : `Me quedé pensando en lo que te quitaba el sueño: ${cita(p.noche, 120)}.`}
-
-Desde aquí, lo que más recuerdo de esos días no son los momentos difíciles, sino los pequeños gestos que me sostuvieron.${p.persona ? ` ${p.persona} fue uno de ellos.` : ''}${p.ama ? ` Volver a ${p.ama.toLowerCase().replace(/\.$/, '')} también.` : ''}
-
-Cuéntame algo bueno que te haya pasado esta semana, aunque sea diminuto.
-
-Tú, desde ${FUT}`;
+  const n2 = S.cartas.length, mem = S.recuerdos.length ? S.recuerdos[(n2 * 3) % S.recuerdos.length].texto : null;
+  if (motivo === 'pedida') {
+    const v = [
+      `${sal}\n\nMe pediste una carta y aquí estoy. No sé exactamente qué necesitas oír hoy, así que te digo lo que me habría gustado leer en tu lugar: no tienes que tenerlo todo claro para dar el siguiente paso.\n\n${mem ? `Sigo pensando en lo que me contaste: ${cita(mem, 120)}. ` : ''}Lo que sea que estés cargando ahora, no lo estás cargando mal. Lo estás cargando, que ya es mucho.\n\nHaz una cosa amable contigo antes de dormir y mañana me cuentas cuál fue.\n\nTú, desde ${FUT}`,
+      `${sal}\n\nVolviste a escribirme y eso ya dice algo bueno de ti: buscas apoyo en vez de encerrarte.${p.persona ? ` Haz lo mismo con ${p.persona}, aunque sea con un mensaje corto.` : ''}\n\nDesde aquí te confirmo algo: los días que se sienten eternos se terminan. Este también.\n\n¿Qué es lo más pequeño que podrías hacer hoy para que mañana sea un poco más fácil?\n\nTú, desde ${FUT}`,
+    ];
+    return v[n2 % v.length];
+  }
+  if (motivo === 'periodica') {
+    const v = [
+      `${sal}\n\nHace unos días que no te escribo y quería saber cómo vas. ${mem ? `La última vez me contaste ${cita(mem, 120)}. ¿Cómo sigue eso?` : `Me quedé pensando en lo que te quitaba el sueño: ${cita(p.noche, 120)}.`}\n\nDesde aquí, lo que más recuerdo de esos días no son los momentos difíciles, sino los pequeños gestos que me sostuvieron.${p.persona ? ` Muchos vinieron de ${p.persona}.` : ''}${p.ama ? ` Volver a ${cita(p.ama, 60)} también me ayudó.` : ''}\n\nCuéntame algo bueno que te haya pasado esta semana, aunque sea diminuto.\n\nTú, desde ${FUT}`,
+      `${sal}\n\nPasaron unos días y me acordé de ti, que es una forma rara de acordarme de mí.${mem ? ` Me quedó sonando esto que me escribiste: ${cita(mem, 120)}.` : ''}\n\nTe cuento un secreto de cinco años adelante: casi nada se decidió en una sola noche. Se decidió en martes normales, haciendo un poquito de lo que importaba.${p.valor ? ` Y sosteniendo ${cita(p.valor, 50)} cuando era fácil soltarlo.` : ''}\n\n¿Qué tal estuvo tu semana, de verdad?\n\nTú, desde ${FUT}`,
+      `${sal}\n\nOtra carta desde ${FUT}. Hoy quiero preguntarte menos por los problemas y más por ti: ¿estás durmiendo?, ¿estás comiendo bien?, ¿hablaste con alguien de verdad estos días?\n\n${p.distinto ? `Sé que quieres que esto cambie: ${cita(p.distinto, 90)}. Va a requerir pasos que hoy parecen ridículos de pequeños, y está bien.` : 'Lo importante casi nunca es urgente.'}\n\nEscríbeme cuando puedas. Aquí te leo.\n\nTú, desde ${FUT}`,
+    ];
+    return v[n2 % v.length];
+  }
   return `${sal}
 
 Te escribo desde ${FUT}. Me acuerdo de esta noche. Me acuerdo de que te quitaba el sueño esto: ${cita(p.noche)}. No voy a decirte que todo se arregló de golpe, porque no fue así, y tú no me lo creerías.

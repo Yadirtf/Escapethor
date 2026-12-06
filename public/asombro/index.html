@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Zoom al asombro — EscapeThor</title>
 <meta name="theme-color" content="#030308">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,6 +22,7 @@ html,body{height:100%;overflow:hidden;background:#030308;touch-action:none}
 .ruler .track{position:absolute;right:20px;top:0;bottom:0;width:1px;background:linear-gradient(transparent,rgba(255,224,138,.45) 6%,rgba(255,224,138,.45) 94%,transparent)}
 .ruler .tick{position:absolute;right:20px;height:1px;width:6px;background:rgba(255,224,138,.5)}
 .ruler .tick.big{width:12px;background:var(--accent)}
+.ruler .tick span sup{font-size:7px}
 .ruler .tick span{position:absolute;right:16px;top:-6px;font:400 9px var(--f-mono);color:rgba(255,224,138,.75);white-space:nowrap}
 .ruler .thumb{position:absolute;right:12px;width:18px;height:18px;margin-top:-9px;border-radius:50%;border:1.5px solid var(--accent);background:rgba(3,3,8,.8);box-shadow:0 0 18px rgba(255,224,138,.6)}
 .ruler .thumb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--accent)}
@@ -34,6 +35,7 @@ html,body{height:100%;overflow:hidden;background:#030308;touch-action:none}
 .readout h2{margin:6px 0 4px;font:300 clamp(34px,5.4vw,64px)/1 var(--f-display);letter-spacing:-.03em;transition:opacity .5s}
 .readout h2 em{font-style:italic;color:var(--accent)}
 .readout p{margin:0;color:#bdb6d8;font-size:14px;max-width:46ch;transition:opacity .5s}
+.readout .px sup{font-size:8px}
 .readout .px{margin-top:12px;font:400 11px var(--f-mono);color:rgba(255,255,255,.55);letter-spacing:.06em}
 
 .controls{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 14px);z-index:6;display:flex;gap:8px;opacity:0;pointer-events:none;transition:opacity 1s}
@@ -48,6 +50,7 @@ html,body{height:100%;overflow:hidden;background:#030308;touch-action:none}
 
 .stage{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:80px 18px 24px;pointer-events:none}
 .panel{grid-area:1/1;pointer-events:auto;width:min(540px,100%);padding:30px;max-height:calc(100svh - 110px);overflow:auto;transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.stage.low{align-items:end}
 .panel.hide{opacity:0;transform:translateY(20px);pointer-events:none}
 .panel h1{margin:10px 0 8px;font:300 clamp(40px,6vw,58px)/1 var(--f-display);letter-spacing:-.03em}
 .panel h1 em{font-style:italic;color:var(--accent)}
@@ -63,7 +66,9 @@ select.et-field option{background:#111}
 .compare div{flex:1;text-align:center}
 .compare b{display:block;font:300 64px/1 var(--f-display)}
 .compare small{font:400 10px var(--f-mono);letter-spacing:.18em;color:var(--dim);text-transform:uppercase}
-@media (max-width:560px){.ruler{width:48px}.ruler .tick span{display:none}.readout{max-width:calc(100% - 80px)}}
+.controls .et-btn{white-space:nowrap}
+@media (max-width:560px){.controls{left:auto;right:12px;transform:none;top:auto;bottom:calc(env(safe-area-inset-bottom) + 150px);flex-direction:column;align-items:flex-end}.controls .et-btn{height:36px;font-size:12px}.ruler{width:48px}.ruler .tick span sup{font-size:7px}
+.ruler .tick span{display:none}.readout{max-width:calc(100% - 80px)}}
 </style>
 </head>
 <body>
@@ -73,7 +78,7 @@ select.et-field option{background:#111}
 
 <div class="controls" id="controls">
   <button class="et-btn pri" id="auto" type="button">Viaje automático</button>
-  <button class="et-btn" id="home" type="button">Volver a la nota</button>
+  <button class="et-btn" id="home" type="button">A la nota</button>
 </div>
 <div class="ruler" id="ruler" role="slider" aria-label="Escala" tabindex="0" aria-valuemin="-1" aria-valuemax="27"><div class="track"></div><div class="thumb" id="thumb"></div></div>
 <div class="readout" id="readout" aria-live="polite">
@@ -220,14 +225,15 @@ const HOOD_SIZE = 2000;
   }
   // tu casa en el centro, con la ventana encendida
   hg.fillStyle = '#2a1e1a'; hg.fillRect(788, 785, 24, 30); hg.fillStyle = '#ffd38a'; hg.fillRect(799, 798, 4, 3);
+  hg.globalCompositeOperation = 'destination-in'; const hm = hg.createRadialGradient(800, 800, 380, 800, 800, 800); hm.addColorStop(0, '#000'); hm.addColorStop(1, 'rgba(0,0,0,0)'); hg.fillStyle = hm; hg.fillRect(0, 0, 1600, 1600); hg.globalCompositeOperation = 'source-over';
 }
 
 // Globo terráqueo (proyección ortográfica centrada en tu ciudad)
-const [globeC, glg] = off(720);
+const [globeC, glg] = off(1440);
 const EARTH = 1.2742e7;
 let earthImg = null, earthData = null;
 function buildGlobe() {
-  const S = 720, r = S / 2 - 2; glg.clearRect(0, 0, S, S);
+  const S = 1440, r = S / 2 - 2; glg.clearRect(0, 0, S, S);
   const out = glg.createImageData(S, S), d = out.data;
   const lat0 = city[1] * Math.PI / 180, lon0 = city[2] * Math.PI / 180, sl = Math.sin(lat0), cl = Math.cos(lat0);
   const iw = earthData ? earthData.width : 0, ih = earthData ? earthData.height : 0, src = earthData ? earthData.data : null;
@@ -395,11 +401,11 @@ function draw() {
   // Tierra
   const ePx = EARTH * ppm;
   if (ePx > 1.5) {
-    const al = fade(ePx, 1.5, 8, sm * 25, sm * 70);
+    const al = fade(ePx, 1.5, 8, sm * 8, sm * 40);
     if (al > 0) { g.globalAlpha = al; const ag = g.createRadialGradient(cx, cy, ePx * .48, cx, cy, ePx * .62); ag.addColorStop(0, 'rgba(90,150,255,.35)'); ag.addColorStop(1, 'rgba(90,150,255,0)'); g.fillStyle = ag; g.beginPath(); g.arc(cx, cy, ePx * .62, 0, 7); g.fill(); g.drawImage(globeC, cx - ePx / 2, cy - ePx / 2, ePx, ePx); g.globalAlpha = 1; }
   }
   // Ciudad
-  drawImageLayer(cityC, CITY_SIZE, 0, 0, ppm, fade(CITY_SIZE * ppm, 6, 60, sm * 14, sm * 40) * 1, 'lighter');
+  drawImageLayer(cityC, CITY_SIZE, 0, 0, ppm, fade(CITY_SIZE * ppm, 3, 30, sm * 14, sm * 40) * 1, 'lighter');
   // Barrio
   const hPx = HOOD_SIZE * ppm;
   if (hPx > 20) { const al = fade(hPx, 20, 220, sm * 60, sm * 500); drawImageLayer(hoodC, HOOD_SIZE, 0, 0, ppm, al, 'source-over'); if (al > 0 && hPx > sm * .8) { const vg = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * .7); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(3,3,8,${al * .7})`); g.fillStyle = vg; g.fillRect(0, 0, W, H); } }
@@ -420,7 +426,7 @@ function human(m) {
   if (m < 1e9 * LY) return fmtNum(m / LY / 1e6) + ' millones de años luz';
   return fmtNum(m / LY / 1e9) + ' mil millones de años luz';
 }
-let lastBand = -1;
+let lastBand = -1, lastPx = '', lastPow = '';
 function readout() {
   let b = 0; for (let i = 0; i < BANDS.length; i++) if (L >= BANDS[i][0] - .5) b = i;
   if (b !== lastBand) {
@@ -430,21 +436,27 @@ function readout() {
     if (started && b > 0) chime(b);
   }
   const m = Math.pow(10, L), e = Math.floor(L);
-  $('#pow').innerHTML = `ANCHO VISIBLE · 10<sup>${e}</sup> m · ${human(m)}`;
+  const pw = `ANCHO VISIBLE · 10<sup>${e}</sup> m · ${human(m)}`; if (pw !== lastPow) { lastPow = pw; $('#pow').innerHTML = pw; }
   const px = .076 / m * smin();
-  $('#px').textContent = px >= 1 ? `Tu nota ocupa ${fmtNum(px)} píxeles de ancho` : `Tu nota ocupa ${px.toExponential(1).replace('.', ',').replace('e', ' × 10^')} píxeles`;
+  const pxs = px >= 1 ? `Tu nota ocupa ${fmtNum(px)} píxeles de ancho` : (() => { const [m2, e2] = px.toExponential(1).split('e'); return `Tu nota ocupa ${m2.replace('.', ',')} × 10<sup>${+e2}</sup> píxeles`; })();
+  if (pxs !== lastPx) { lastPx = pxs; $('#px').innerHTML = pxs; }
   const th = $('#thumb'); th.style.top = (1 - (L - LMIN) / (LMAX - LMIN)) * 100 + '%'; $('#ruler').setAttribute('aria-valuenow', L.toFixed(1)); $('#ruler').setAttribute('aria-valuetext', human(m));
 }
 
 /* ========== REGLA ========== */
 function buildRuler() {
   const r = $('#ruler'); r.querySelectorAll('.tick').forEach(x => x.remove());
-  for (let e = -1; e <= 27; e++) { const d = document.createElement('div'); d.className = 'tick' + (e % 3 === 0 ? ' big' : ''); d.style.top = (1 - (e - LMIN) / (LMAX - LMIN)) * 100 + '%'; if (e % 3 === 0) d.innerHTML = `<span>10^${e}</span>`; r.appendChild(d); }
+  for (let e = -1; e <= 27; e++) { const d = document.createElement('div'); d.className = 'tick' + (e % 3 === 0 ? ' big' : ''); d.style.top = (1 - (e - LMIN) / (LMAX - LMIN)) * 100 + '%'; if (e % 3 === 0) d.innerHTML = `<span>10<sup>${e}</sup></span>`; r.appendChild(d); }
 }
 function rulerSet(e) { const r = $('#ruler').getBoundingClientRect(); Lt = clamp(LMIN + (1 - (e.clientY - r.top) / r.height) * (LMAX - LMIN), LMIN, LMAX); stopAuto(); }
 $('#ruler').addEventListener('pointerdown', e => { $('#ruler').setPointerCapture(e.pointerId); rulerSet(e); });
 $('#ruler').addEventListener('pointermove', e => { if (e.buttons) rulerSet(e); });
-$('#ruler').addEventListener('keydown', e => { if (e.key === 'ArrowUp') Lt = clamp(Lt + .5, LMIN, LMAX); if (e.key === 'ArrowDown') Lt = clamp(Lt - .5, LMIN, LMAX); });
+$('#ruler').addEventListener('keydown', e => {
+  const step = { ArrowUp: .5, ArrowRight: .5, ArrowDown: -.5, ArrowLeft: -.5, PageUp: 3, PageDown: -3 }[e.key];
+  if (step === undefined && e.key !== 'Home' && e.key !== 'End') return;
+  e.preventDefault(); e.stopPropagation(); stopAuto();
+  Lt = e.key === 'Home' ? LSTART : e.key === 'End' ? LMAX - .05 : clamp(Lt + step, LMIN, LMAX);
+});
 
 /* ========== GESTOS ========== */
 const ptrs = new Map(); let pinch0 = 0, L0 = 0, drag0 = null;
@@ -490,7 +502,7 @@ $('#p1').addEventListener('submit', e => {
   buildCity(); buildGlobe();
   $('#p1').classList.add('hide'); started = true; L = Lt = LSTART; maxL = L; returned = false;
   ['#controls', '#ruler', '#readout'].forEach(s => $(s).classList.add('on'));
-  $('#hint').classList.add('on'); setTimeout(() => $('#hint').classList.remove('on'), 6000);
+  $('#hint').textContent = matchMedia('(pointer:coarse)').matches ? 'Pellizca o arrastra hacia abajo para alejarte' : 'Usa la rueda, las flechas o arrastra la regla para alejarte'; $('#hint').classList.add('on'); setTimeout(() => $('#hint').classList.remove('on'), 6000);
 });
 $('#p2').addEventListener('submit', e => {
   e.preventDefault(); const w2 = +$('#peso2').value;
@@ -499,7 +511,7 @@ $('#p2').addEventListener('submit', e => {
   $('#cmsg').textContent = w2 < w1 ? 'Bajó un poco. No porque el problema desapareciera, sino porque recuperó su tamaño real.' : w2 === w1 ? 'Pesa igual, y está bien. A veces el asombro no quita el peso: te recuerda que no lo cargas solo.' : 'Pesa más. Eso también es información: quizá merece que hables de esto con alguien.';
   $('#save').hidden = true;
 });
-$('#again').onclick = () => { $('#p2').classList.add('hide'); $('#save').hidden = false; $('#compare').hidden = true; $('#p1').classList.remove('hide'); started = false; ['#controls', '#ruler', '#readout'].forEach(s => $(s).classList.remove('on')); };
+$('#again').onclick = () => { $('.stage').classList.remove('low'); $('#p2').classList.add('hide'); $('#save').hidden = false; $('#compare').hidden = true; $('#p1').classList.remove('hide'); started = false; ['#controls', '#ruler', '#readout'].forEach(s => $(s).classList.remove('on')); };
 
 /* ========== BUCLE ========== */
 let last = performance.now();
@@ -508,13 +520,13 @@ function loop(now) {
   if (auto) {
     // más lento en las escalas humanas, más rápido en el vacío; pausa breve en cada banda
     const near = BANDS.some(b => Math.abs(L - b[0]) < .25);
-    const v = (near ? .22 : .5) * (reduceMotion ? 3 : 1);
-    Lt = clamp(Lt + auto.speed * v * dt * (auto.speed < 0 ? 2.2 : 1), LMIN, LMAX);
+    const v = auto.speed < 0 ? 1.2 + 2.4 * clamp((Lt - LSTART) / 6) : (near ? .22 : .5) * (reduceMotion ? 3 : 1);
+    Lt = clamp(Lt + auto.speed * v * dt, LMIN, LMAX);
     if ((auto.speed > 0 && Lt >= auto.target) || (auto.speed < 0 && Lt <= auto.target)) { Lt = auto.target; stopAuto(); }
   }
   L += (Lt - L) * Math.min(1, dt * 6);
   maxL = Math.max(maxL, L);
-  if (started && !returned && maxL > 20 && L < LSTART + .2) { returned = true; setTimeout(() => { $('#peso2').value = w1; $('#peso2o').textContent = w1; $('#p2').classList.remove('hide'); }, 900); }
+  if (started && !returned && maxL > 20 && L < LSTART + .2) { returned = true; setTimeout(() => { $('.stage').classList.add('low'); $('#peso2').value = w1; $('#peso2o').textContent = w1; $('#p2').classList.remove('hide'); }, 900); }
   draw(); if (started) readout(); updateMusic();
   requestAnimationFrame(loop);
 }

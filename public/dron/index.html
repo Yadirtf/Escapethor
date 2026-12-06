@@ -34,7 +34,9 @@ html,body{height:100%;overflow:hidden;background:#0b1424}
 .hud .scale em{position:absolute;right:10px;width:16px;height:2px;background:var(--warm);transition:top .2s linear}
 
 /* Paneles */
-.stage{position:fixed;inset:0;display:grid;place-items:center;padding:80px 18px 24px;pointer-events:none}
+.stage{position:fixed;inset:0;display:grid;place-items:center;}
+.stage.low{align-items:end;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.stage{padding:80px 18px 24px;pointer-events:none}
 .panel{grid-area:1/1;pointer-events:auto;width:min(560px,100%);max-height:calc(100svh - 110px);overflow:auto;padding:30px 30px 26px;transition:opacity .8s var(--ease),transform .8s var(--ease)}
 .panel.hide{opacity:0;transform:translateY(20px) scale(.98);pointer-events:none}
 .panel h1{margin:10px 0 8px;font:300 clamp(40px,6vw,58px)/1 var(--f-display);letter-spacing:-.03em}
@@ -102,8 +104,8 @@ textarea.et-field{min-height:120px;font-size:16px;line-height:1.5}
     <p class="intro">Escribe lo que te pesa. Lo veremos como escena, desde arriba, como si le pasara a otra persona. Casi siempre somos mejores consejeros de los demás que de nosotros mismos.</p>
     <div class="row2">
       <div><label class="et-label" for="nombre">Tu nombre</label><input class="et-field" id="nombre" maxlength="30" required placeholder="Inge"></div>
-      <div><span class="et-label">Cómo te nombro</span><div class="chips" role="group" aria-label="Artículo">
-        <button type="button" class="chip" data-a="el">el</button><button type="button" class="chip" data-a="la">la</button><button type="button" class="chip" data-a="">solo nombre</button></div></div>
+      <div><span class="et-label">Cómo hablo de ti</span><div class="chips" role="group" aria-label="Pronombre">
+        <button type="button" class="chip" data-a="él">él</button><button type="button" class="chip" data-a="ella">ella</button><button type="button" class="chip" data-a="elle">elle</button></div></div>
     </div>
     <div class="preview" id="preview"></div>
     <label class="et-label" for="peso">¿Qué te pesa hoy?</label>
@@ -172,7 +174,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.Shad
 scene.add(sky);
 scene.fog = new THREE.FogExp2(SKY.dusk.fog.clone(), .0065);
 
-const sunDir = new THREE.Vector3(-.6, .08, -1).normalize();
+const sunDir = new THREE.Vector3(-1, .08, -.55).normalize();
 skyU.sunDir.value.copy(sunDir);
 const sun = new THREE.DirectionalLight(SKY.dusk.sun.clone(), 2.2);
 sun.position.copy(sunDir).multiplyScalar(120); sun.castShadow = true;
@@ -282,7 +284,7 @@ trail.visible = false; scene.add(trail);
 // Postproceso
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, cam));
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .5, .5, .9); composer.addPass(bloom);
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .45, .5, .95); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < .8 ? 64 : 50; cam.updateProjectionMatrix(); }
@@ -295,14 +297,15 @@ const shot = { pos: new THREE.Vector3(), look: new THREE.Vector3(), t: 0 };
 const idle = (t) => { const a = t * .03; shot.pos.set(Math.sin(a) * 60, FIG.y + 26 + Math.sin(t * .1) * 2, Math.cos(a) * 60 - 10); shot.look.set(0, FIG.y + 2, -14); };
 // recorrido del dron: de cerca, por la espalda, a muy alto
 const path = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(FIG.x + 1.3, FIG.y + 1.7, FIG.z + 3.4),
+  new THREE.Vector3(FIG.x + 1.8, FIG.y + 2.2, FIG.z + 4.2),
   new THREE.Vector3(FIG.x + 3, FIG.y + 4, FIG.z + 7.5),
   new THREE.Vector3(FIG.x + 9, FIG.y + 14, FIG.z + 18),
   new THREE.Vector3(FIG.x + 14, FIG.y + 48, FIG.z + 40),
   new THREE.Vector3(FIG.x + 8, FIG.y + 120, FIG.z + 46),
 ]);
 let mode = 'idle'; const D = { k: 0 };
-function droneShot(k) { path.getPointAt(k, shot.pos); shot.look.copy(head).lerp(new THREE.Vector3(FIG.x, FIG.y, FIG.z - 12), k * .5); }
+const lookFar = new THREE.Vector3(FIG.x, FIG.y, FIG.z - 12), bob = new THREE.Vector3();
+function droneShot(k) { path.getPointAt(k, shot.pos); shot.look.copy(head).lerp(lookFar, k * .5); }
 
 /* ================= AUDIO ================= */
 const audio = makeAudio(); muteButton(audio, $('#mute'));
@@ -325,10 +328,10 @@ async function reveal(el, text, cls, gap = 70) { const sp = setWords(el, text, c
 async function dissolve(el) { el.classList.add('out'); await sleep(1000); el.innerHTML = ''; el.className = ''; }
 
 // Plan B sin IA: reescritura en tercera persona por reglas (pasado imperfecto)
-const VERB = { siento: 'sentía', estoy: 'estaba', soy: 'era', tengo: 'tenía', quiero: 'quería', puedo: 'podía', sé: 'sabía', creo: 'creía', pienso: 'pensaba', necesito: 'necesitaba', extraño: 'extrañaba', odio: 'odiaba', voy: 'iba', hago: 'hacía', digo: 'decía', veo: 'veía', vivo: 'vivía', espero: 'esperaba', intento: 'intentaba', trato: 'trataba', debo: 'debía', merezco: 'merecía', entiendo: 'entendía', logro: 'lograba', duermo: 'dormía', como: 'comía', salgo: 'salía', llevo: 'llevaba', temo: 'temía', amo: 'amaba', quiero: 'quería', recuerdo: 'recordaba', echo: 'echaba', paso: 'pasaba', tengo: 'tenía', he: 'había', hice: 'había hecho', fui: 'había sido', perdí: 'había perdido', dije: 'había dicho', dejé: 'había dejado', terminé: 'había terminado', fallé: 'había fallado', estaba: 'estaba', era: 'era', tenía: 'tenía', sentía: 'sentía', podía: 'podía', avanzo: 'avanzaba', encajo: 'encajaba', sirvo: 'servía', importo: 'importaba', valgo: 'valía', duele: 'dolía', pesa: 'pesaba', cuesta: 'costaba', da: 'daba', preocupa: 'preocupaba', asusta: 'asustaba', angustia: 'angustiaba', molesta: 'molestaba', importa: 'importaba', gusta: 'gustaba', falta: 'faltaba', sale: 'salía', pasa: 'pasaba', parece: 'parecía', hace: 'hacía', es: 'era', está: 'estaba', hay: 'había' };
+const VERB = { siento: 'sentía', estoy: 'estaba', soy: 'era', tengo: 'tenía', quiero: 'quería', puedo: 'podía', sé: 'sabía', creo: 'creía', pienso: 'pensaba', necesito: 'necesitaba', extraño: 'extrañaba', odio: 'odiaba', voy: 'iba', hago: 'hacía', digo: 'decía', veo: 'veía', vivo: 'vivía', espero: 'esperaba', intento: 'intentaba', debo: 'debía', merezco: 'merecía', entiendo: 'entendía', logro: 'lograba', duermo: 'dormía', salgo: 'salía', llevo: 'llevaba', temo: 'temía', amo: 'amaba', quiero: 'quería', recuerdo: 'recordaba', tengo: 'tenía', he: 'había', hice: 'había hecho', fui: 'había sido', perdí: 'había perdido', dije: 'había dicho', dejé: 'había dejado', terminé: 'había terminado', fallé: 'había fallado', estaba: 'estaba', era: 'era', tenía: 'tenía', sentía: 'sentía', podía: 'podía', avanzo: 'avanzaba', encajo: 'encajaba', sirvo: 'servía', importo: 'importaba', valgo: 'valía', duele: 'dolía', pesa: 'pesaba', cuesta: 'costaba', da: 'daba', preocupa: 'preocupaba', asusta: 'asustaba', angustia: 'angustiaba', molesta: 'molestaba', importa: 'importaba', gusta: 'gustaba', falta: 'faltaba', sale: 'salía', pasa: 'pasaba', parece: 'parecía', hace: 'hacía', es: 'era', está: 'estaba', hay: 'había' };
 const LE = new Set(['duele', 'dolía', 'pesa', 'cuesta', 'da', 'preocupa', 'asusta', 'angustia', 'molesta', 'importa', 'gusta', 'falta', 'sale', 'pasa', 'parece', 'hace', 'dan', 'duelen', 'pesan', 'preocupan', 'importan', 'faltan', 'salen']);
-function terceraLocal(texto, nombre, art) {
-  const quien = (art ? art + ' ' : '') + nombre;
+function terceraLocal(texto, nombre, pron) {
+  const quien = nombre;
   const toks = texto.trim().replace(/\s+/g, ' ').split(/(\s+|[.,;:!?¡¿]+)/);
   const out = [];
   for (let i = 0; i < toks.length; i++) {
@@ -338,12 +341,12 @@ function terceraLocal(texto, nombre, art) {
     if (lw === 'me') { out.push(LE.has(nx) ? 'le' : 'se'); continue; }
     if (lw === 'mi') { out.push('su'); continue; } if (lw === 'mis') { out.push('sus'); continue; }
     if (lw === 'conmigo') { out.push('consigo'); continue; }
-    if (lw === 'mí') { out.push(art === 'la' ? 'ella' : art === 'el' ? 'él' : nombre); continue; }
+    if (lw === 'mí') { out.push(pron || nombre); continue; }
     if (lw === 'nadie' || lw === 'todo') { out.push(t); continue; }
-    if (VERB[lw]) { out.push(VERB[lw]); continue; }
+    if (VERB[lw]) { const v = VERB[lw]; out.push(t[0] !== lw[0] ? v[0].toUpperCase() + v.slice(1) : v); continue; }
     out.push(t);
   }
-  let s = out.join('').replace(/\s+([.,;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim().replace(/[.!?]+$/, '');
+  let s = out.join('').replace(/\s+([.,;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim().replace(/[.!?]+$/, '').replace(/([.!?]\s+)([a-záéíóúñ])/g, (m, a, b) => a + b.toUpperCase());
   s = s.charAt(0).toLowerCase() + s.slice(1);
   if (/^(se|le|no|su|sus|sentía|estaba|era|tenía|quería|podía|sabía|creía|pensaba|necesitaba|había)\b/.test(s)) return `Esa noche, ${quien} ${s}.`;
   return `Esa noche, ${quien} pensaba que ${s}.`;
@@ -351,11 +354,11 @@ function terceraLocal(texto, nombre, art) {
 
 /* ================= FLUJO ================= */
 const nombreEl = $('#nombre'), pesoEl = $('#peso'), narr = $('#narr'), who = $('#who'), hud = $('#hud');
-let art = store.get('et-articulo', 'el');
+let art = store.get('et-pronombre', 'él'); if (!['él', 'ella', 'elle'].includes(art)) art = 'él';
 nombreEl.value = store.get('et-nombre', '');
-const quien = () => ((art ? art + ' ' : '') + (nombreEl.value.trim() || 'Inge'));
-function paintChips() { $$('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.a === art))); $('#preview').textContent = `"Esa noche, ${quien()} sentía…"`; }
-$$('.chip').forEach((c) => c.onclick = () => { art = c.dataset.a; store.set('et-articulo', art); paintChips(); });
+const quien = () => (nombreEl.value.trim() || 'Inge');
+function paintChips() { $$('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.a === art))); $('#preview').textContent = `"Esa noche, ${quien()} sentía que nadie ${art === 'ella' ? 'la' : art === 'elle' ? 'le' : 'lo'} entendía…"`; }
+$$('.chip').forEach((c) => c.onclick = () => { art = c.dataset.a; store.set('et-pronombre', art); paintChips(); });
 nombreEl.oninput = paintChips; paintChips();
 
 let skipFlag = false;
@@ -369,7 +372,7 @@ $('#p1').addEventListener('submit', async (e) => {
   store.set('et-nombre', nombre);
   session = { nombre, art, texto, fecha: fechaHoy() };
   $('#p1').classList.add('hide');
-  const aiP = ia({ mode: 'tercera', nombre, articulo: art, texto }, { timeout: 30000 });
+  const aiP = ia({ mode: 'tercera', nombre, articulo: '', pronombre: art, texto }, { timeout: 30000 });
 
   // 1. Vuela hasta la figura
   mode = 'fly'; setPad(.4, .08);
@@ -397,7 +400,7 @@ $('#p1').addEventListener('submit', async (e) => {
   await sleep(600); who.style.opacity = 0; await dissolve(narr);
 
   // 4. ¿Qué le dirías?
-  $('#p2t').textContent = `Si vieras ${art === 'el' ? 'al ' + nombreEl.value.trim() : 'a ' + quien()} ahí abajo, ¿qué le dirías?`;
+  $('#p2t').textContent = `Si vieras a ${quien()} ahí abajo, ¿qué le dirías?`;
   $('#p2').classList.remove('hide'); setTimeout(() => $('#consejo').focus(), 700);
 });
 
@@ -415,7 +418,7 @@ $('#p2').addEventListener('submit', async (e) => {
     const k = this.targets()[0].k, a = k * Math.PI * 5, rad = (1 - k) * 14;
     orb.position.lerpVectors(start, end, k).add(new THREE.Vector3(Math.cos(a) * rad, 0, Math.sin(a) * rad));
     trailPos.copyWithin(3, 0, (TRAIL - 1) * 3); trailPos.set([orb.position.x, orb.position.y, orb.position.z], 0); trailGeo.attributes.position.needsUpdate = true;
-    D.k = 1 - k * .55;
+    D.k = 1 - k * .82;
   }, onComplete: r }));
   // llegada: la escena amanece
   chime(); who.style.opacity = 0; await dissolve(narr);
@@ -427,9 +430,10 @@ $('#p2').addEventListener('submit', async (e) => {
   gsap.to(dawn, { k: 1, duration: reduceMotion ? .01 : 7, ease: 'sine.inOut' });
   setPad(1, .05);
   await sleep(reduceMotion ? 0 : 4200);
+  hud.classList.remove('on');
   $('#fq').textContent = consejo;
   $('#fs').textContent = `Ahora léelo otra vez, despacio, como si fuera para ti. Porque lo es.`;
-  $('#p3').classList.remove('hide');
+  $('.stage').classList.add('low'); $('#p3').classList.remove('hide');
 });
 
 $('#again').onclick = () => location.reload();
@@ -448,7 +452,7 @@ renderer.setAnimationLoop(() => {
   if (mode === 'idle') { idle(t); cam.position.lerp(shot.pos, .05); cam.lookAt(shot.look); }
   else if (mode === 'drone') {
     droneShot(D.k);
-    const bob = new THREE.Vector3(Math.sin(t * .9) * .04, Math.sin(t * 1.3) * .05, 0).multiplyScalar(1 + D.k * 6);
+    bob.set(Math.sin(t * .9) * .04, Math.sin(t * 1.3) * .05, 0).multiplyScalar(1 + D.k * 6);
     cam.position.copy(shot.pos).add(bob); cam.lookAt(shot.look);
   }
   // HUD
@@ -461,10 +465,10 @@ renderer.setAnimationLoop(() => {
   const k = dawn.k;
   for (const key of ['top', 'mid', 'hor']) skyU[key].value.copy(SKY.dusk[key]).lerp(SKY.dawn[key], k);
   skyU.sunCol.value.copy(SKY.dusk.sun).lerp(SKY.dawn.sun, k); skyU.stars.value = 1 - k;
-  const sd = tmpC; scene.fog.color.copy(SKY.dusk.fog).lerp(SKY.dawn.fog, k); scene.fog.density = .0065 - k * .0025;
-  sunDir.set(-.6, .08 + k * .25, -1).normalize(); skyU.sunDir.value.copy(sunDir); sun.position.copy(sunDir).multiplyScalar(120);
+  scene.fog.color.copy(SKY.dusk.fog).lerp(SKY.dawn.fog, k); scene.fog.density = .0065 - k * .0025;
+  sunDir.set(-1, .08 + k * .25, -.55).normalize(); skyU.sunDir.value.copy(sunDir); sun.position.copy(sunDir).multiplyScalar(120);
   sun.color.copy(skyU.sunCol.value); sun.intensity = 2.2 + k * 1.2; hemi.intensity = .8 + k * .5;
-  water.material.color.set('#28345a').lerp(tmpC.set('#6d86b8'), k);
+  water.material.color.set('#28345a').lerp(tmpC.set('#4a5f8c'), k); water.material.metalness = .85 - k * .45; water.material.roughness = .32 + k * .3;
   // luciérnagas
   if (ffMat.opacity > 0) {
     const p = ffGeo.attributes.position;

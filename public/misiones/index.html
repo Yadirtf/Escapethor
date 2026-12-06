@@ -67,8 +67,10 @@ html,body{height:100%;overflow:hidden;background:#0d0d12}
 .mute{position:fixed;z-index:50;top:calc(env(safe-area-inset-top) + 14px);right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);display:grid;place-items:center;cursor:pointer}
 .mute svg{width:18px}.mute.off .w{opacity:.15}
 @media (max-width:760px){
-  .top{top:auto;bottom:calc(env(safe-area-inset-bottom) + 70px)}
-  .panel{top:auto;height:62svh;transform:translateY(calc(100% + 30px))}
+  .top{top:auto;bottom:calc(env(safe-area-inset-bottom) + 70px);max-width:calc(100% - 24px);gap:10px}
+  .top>span:first-child{display:none}.top .lb{width:60px}
+  .panel{top:auto;height:62svh;padding-bottom:80px;transform:translateY(calc(100% + 30px))}
+  .panel>div:first-child,.panel .lead{display:none}.panel .note{display:none}
   .panel.on{transform:none}
   .toggle{display:inline-flex}
 }
@@ -90,7 +92,7 @@ html,body{height:100%;overflow:hidden;background:#0d0d12}
     <button role="tab" aria-selected="true" data-t="hoy">Hoy</button><button role="tab" aria-selected="false" data-t="todas">Todas</button><button role="tab" aria-selected="false" data-t="diario">Diario</button>
   </div>
   <div class="list" id="list"></div>
-  <p class="note">Cuando aceptes una misión, cierra la pantalla y ve a hacerla. Este mundo te espera.</p>
+  <p class="note">Cuando aceptes una misión, cierra la pantalla y ve a hacerla. Máximo tres luces por día: lo que cuenta pasa afuera.</p>
 </aside>
 <button class="et-btn pri toggle" id="toggle" type="button">Misiones</button>
 
@@ -114,7 +116,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { $, $$, store, makeAudio, muteButton, makeNoise, clamp, esc, fechaHoy } from '/assets/et.js';
+import { $, $$, store, makeAudio, muteButton, makeNoise, clamp, esc, fechaHoy, reduceMotion } from '/assets/et.js';
 
 /* ============ MISIONES ============ */
 const REGIONS = [
@@ -146,7 +148,7 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.toneMapping = TH
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(42, 1, .1, 400); cam.position.set(18, 22, 26);
 const controls = new OrbitControls(cam, canvas);
-Object.assign(controls, { enableDamping: true, dampingFactor: .06, maxPolarAngle: Math.PI * .42, minDistance: 14, maxDistance: 70, enablePan: false, autoRotate: true, autoRotateSpeed: .25 });
+Object.assign(controls, { enableDamping: true, dampingFactor: .06, maxPolarAngle: Math.PI * .42, minDistance: 14, maxDistance: 70, enablePan: false, autoRotate: !reduceMotion, autoRotateSpeed: .25 });
 const bgGrey = new THREE.Color('#121218'), bgWarm = new THREE.Color('#1b1430');
 scene.background = bgGrey.clone(); scene.fog = new THREE.Fog(bgGrey.clone(), 40, 110);
 const hemi = new THREE.HemisphereLight('#c9c9d6', '#1a1a20', .55); scene.add(hemi);
@@ -275,12 +277,12 @@ function todayPicks() {
   return picks.map((r) => { const ms = missionsFor(r); const m = ms[(day + r.id.length) % ms.length]; return { r, m }; });
 }
 function card({ r, m }) {
-  const [t, d, lv] = m, acc = state.accepted && state.accepted.t === t;
+  const [t, d, lv] = m, acc = state.accepted && state.accepted.t === t, hecha = doneToday().some((x) => x.t === t);
   const ladder = r.social ? `<div class="ladder">${r.ms.map((_, i) => `<i class="${i <= state.social ? 'on' : ''}"></i>`).join('')}</div>` : '';
   return `<div class="ms ${acc ? 'acc' : ''}" style="--c:${r.c}" data-r="${r.id}" data-t="${esc(t)}">
     <div class="tg"><span>${r.cat} · ${r.name}</span><span>${r.social ? 'Escalón ' + (lv + 1) + ' de ' + r.ms.length : lightOf(r.id) >= 1 ? 'Región encendida' : ''}</span></div>
     <h3>${esc(t)}</h3><p>${esc(d)}</p>${ladder}
-    <div class="row">${acc ? `<button class="do" data-a="done">Ya lo hice</button><button data-a="cancel" class="later">Hoy no</button>` : `<button class="do" data-a="accept">Voy a hacerla</button><button data-a="done">Ya la hice</button>`}${r.social && state.social > 0 && !acc ? '<button data-a="easier" class="later">Muy difícil hoy</button>' : ''}</div></div>`;
+    <div class="row">${hecha ? '<button disabled class="later">Hecha hoy</button>' : acc ? `<button class="do" data-a="done">Ya la hice</button><button data-a="cancel" class="later">Hoy no</button>` : `<button class="do" data-a="accept">Voy a hacerla</button><button data-a="done">Ya la hice</button>`}${r.social && state.social > 0 && !acc ? '<button data-a="easier" class="later">Muy difícil hoy</button>' : ''}</div></div>`;
 }
 function render() {
   const L = $('#list');
@@ -293,12 +295,19 @@ function moodSummary() { const ds = state.done.filter((d) => d.a != null); if (d
 $$('.tabs button').forEach((b) => b.onclick = () => { tab = b.dataset.t; $$('.tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b))); render(); });
 
 let pending = null;
+const hoy = () => fechaHoy();
+const doneToday = () => state.done.filter((d) => d.f === hoy());
+const LIMITE = 3;
 function act(el, a) {
   audio.init(); const r = REGIONS[R_BY[el.dataset.r]], t = el.dataset.t;
   if (a === 'accept') { state.accepted = { r: r.id, t }; save(); render(); banner('Misión aceptada', `Ve a hacerla. <em>Aquí te espero.</em>`); flyTo(R_BY[r.id]); }
   else if (a === 'cancel') { state.accepted = null; save(); render(); }
   else if (a === 'easier') { state.social = Math.max(0, state.social - 1); save(); render(); }
-  else if (a === 'done') { pending = { r, t }; $('#mt').textContent = t; $('#modal').classList.add('on'); }
+  else if (a === 'done') {
+    if (doneToday().some((d) => d.t === t)) { banner('Ya cuenta', 'Esta misión ya <em>encendió su luz</em> hoy.'); return; }
+    if (doneToday().length >= LIMITE) { banner('Por hoy es suficiente', 'El mundo <em>guarda tu luz</em>. Mañana hay más.'); return; }
+    pending = { r, t }; $('#mt').textContent = t; $('#modal').classList.add('on'); setTimeout(() => $('#mok').focus(), 50);
+  }
 }
 $('#m1').oninput = (e) => $('#b1').textContent = e.target.value; $('#m2').oninput = (e) => $('#b2').textContent = e.target.value;
 function complete(withMood) {
@@ -310,11 +319,12 @@ function complete(withMood) {
   render();
 }
 $('#mok').onclick = () => complete(true); $('#mskip').onclick = () => complete(false);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#modal').classList.contains('on')) { pending = null; $('#modal').classList.remove('on'); } });
 let bt = 0; function banner(k, html) { $('#bk').textContent = k; $('#bt').innerHTML = html; $('#banner').classList.add('on'); clearTimeout(bt); bt = setTimeout(() => $('#banner').classList.remove('on'), 3600); }
 function flyTo(reg) {
   const ts = tiles.filter((t) => t.reg === reg); const cx = ts.reduce((a, t) => a + t.x, 0) / ts.length, cz = ts.reduce((a, t) => a + t.z, 0) / ts.length;
   controls.autoRotate = false; gsap.to(controls.target, { x: cx * .6, y: 1, z: cz * .6, duration: 1.6, ease: 'power3.inOut' });
-  const dir = new THREE.Vector3(cx, 0, cz).normalize(); gsap.to(cam.position, { x: dir.x * 26 + 4, y: 18, z: dir.z * 26 + 4, duration: 1.8, ease: 'power3.inOut', onComplete: () => setTimeout(() => controls.autoRotate = true, 6000) });
+  const dir = new THREE.Vector3(cx, 0, cz).normalize(); const far = innerWidth / innerHeight < .8 ? 1.6 : 1; gsap.to(cam.position, { x: (dir.x * 26 + 4) * far, y: 18 * far, z: (dir.z * 26 + 4) * far, duration: reduceMotion ? .01 : 1.8, ease: 'power3.inOut', onComplete: () => setTimeout(() => controls.autoRotate = !reduceMotion, 6000) });
 }
 $('#toggle').onclick = () => $('#panel').classList.toggle('on');
 
@@ -326,7 +336,7 @@ audio.onReady((ac) => { const o = ac.createOscillator(), g = ac.createGain(); o.
 /* ============ POSTPROCESO Y BUCLE ============ */
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam));
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .6, .5, .75); composer.addPass(bloom); composer.addPass(new OutputPass());
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); controls.target.x = w > 760 ? -4 : 0; }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); cam.aspect = w / h; cam.fov = cam.aspect < .8 ? 58 : 42; cam.updateProjectionMatrix(); controls.target.x = w > 760 ? -4 : 0; controls.target.y = cam.aspect < .8 ? -4 : 0; if (cam.aspect < .8 && cam.position.length() < 40) cam.position.multiplyScalar(1.5); controls.maxDistance = cam.aspect < .8 ? 100 : 70; }
 addEventListener('resize', resize); resize();
 refreshWorld(true); render();
 const clock = new THREE.Clock();

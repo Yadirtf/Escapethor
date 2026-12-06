@@ -57,11 +57,12 @@ function promptCarta(b) {
     .map((r) => `- (${str(r.fecha, 30)}) ${str(r.texto, 700)}`).join('\n');
 
   const historial = (Array.isArray(b.historial) ? b.historial : []).slice(-6)
-    .map((m) => `[${m.de === 'yo' ? nombre + ' (hoy)' : 'Tú (2031)'} · ${str(m.fecha, 30)}]\n${str(m.texto, 1800)}`).join('\n\n');
+    .map((m) => `[${m.de === 'yo' ? nombre + ' (hoy)' : 'Tú (' + (año + 5) + ')'} · ${str(m.fecha, 30)}]\n${str(m.texto, 1800)}`).join('\n\n');
 
   const motivos = {
     primera: 'Es la primera carta. Preséntate con naturalidad como su yo de cinco años adelante, nombra con precisión lo que hoy le pesa y háblale como alguien que ya atravesó esa noche.',
     respuesta: 'Te acaba de responder. Contesta a lo que te contó en su último mensaje, con memoria de lo anterior.',
+    pedida: 'Te pidió una carta ahora mismo, sin esperar. Escríbele algo que le sirva hoy; no digas que pasó mucho tiempo.',
     periodica: 'Pasó un tiempo desde la última carta. Escríbele por iniciativa propia: retoma algo que te contó antes y pregúntale por eso.',
   };
 
@@ -80,8 +81,9 @@ function promptTercera(b) {
   const nombre = str(b.nombre, 40) || 'esa persona';
   const art = ['el', 'la', ''].includes(b.articulo) ? b.articulo : '';
   const quien = (art ? art + ' ' : '') + nombre;
+  const pron = ['él', 'ella', 'elle'].includes(b.pronombre) ? b.pronombre : '';
   const system = `Reescribes en tercera persona, en pasado, lo que alguien escribió en primera persona sobre algo que le pesa, como si un narrador amable lo observara desde lejos. Es una técnica de distanciamiento de uno mismo (Ethan Kross).
-Reglas: empieza exactamente con "Esa noche, ${quien}". Conserva todo lo importante y el sentimiento, sin juzgar, sin aconsejar, sin dramatizar más ni minimizar. Español natural. Máximo 110 palabras. Sin comillas, sin títulos, sin emojis. Responde solo con el texto reescrito.
+Reglas: empieza exactamente con "Esa noche, ${quien}". Conserva todo lo importante y el sentimiento, sin juzgar, sin aconsejar, sin dramatizar más ni minimizar. Español natural.${pron ? ` Habla de esa persona con el pronombre "${pron}" y su concordancia de género${pron === 'elle' ? ' (lenguaje neutro con terminación -e)' : ''}.` : ''} Máximo 110 palabras. Sin comillas, sin títulos, sin emojis. Responde solo con el texto reescrito.
 ${SEGURIDAD}`;
   return { system, user: str(b.texto, 1500), max: 600 };
 }
@@ -130,7 +132,12 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return json(res, 405, { error: 'método no permitido' }); }
   if (!prov) return json(res, 503, { error: 'IA no configurada' });
 
-  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '?').split(',')[0].trim();
+  // Solo aceptamos pedidos desde el propio sitio (bloquea el uso directo desde otras webs)
+  const origin = req.headers.origin || req.headers.referer || '';
+  const host = req.headers['x-forwarded-host'] || req.headers.host || '';
+  if (origin && host && !origin.replace(/^https?:\/\//, '').startsWith(host)) return json(res, 403, { error: 'origen no permitido' });
+  if (JSON.stringify(req.body || {}).length > 25000) return json(res, 413, { error: 'demasiado texto' });
+  const ip = String(req.headers['x-real-ip'] || req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '?').split(',')[0].trim();
   if (limited(ip)) return json(res, 429, { error: 'Vas muy rápido. Respira y vuelve en unos minutos.' });
 
   const b = req.body || {};

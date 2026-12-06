@@ -50,6 +50,7 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET, POST, DELETE');
     return send(res, 405, { error: 'método no permitido' });
   } catch (e) {
+    if (!process.env.MONGODB_URI) return send(res, 503, { offline: true });
     console.error(e);
     return send(res, 500, { error: 'error del servidor' });
   }
