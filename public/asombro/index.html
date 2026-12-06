@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Zoom al asombro — EscapeThor</title>
+<meta name="theme-color" content="#030308">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=JetBrains+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/base.css">
+<style>
+/* IDEA: "Potencias de diez" personal. Un solo lienzo a escala real, del escritorio al universo observable.
+   La nota nunca se mueve: el mundo crece alrededor. Tipografía de instrumento científico + una regla logarítmica. */
+:root{--accent:#ffe08a}
+html,body{height:100%;overflow:hidden;background:#030308;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#c:active{cursor:grabbing}
+
+/* Regla logarítmica */
+.ruler{position:fixed;right:max(16px,env(safe-area-inset-right));top:90px;bottom:110px;width:62px;z-index:5;opacity:0;transition:opacity 1s;touch-action:none;cursor:ns-resize}
+.ruler.on{opacity:1}
+.ruler .track{position:absolute;right:20px;top:0;bottom:0;width:1px;background:linear-gradient(transparent,rgba(255,224,138,.45) 6%,rgba(255,224,138,.45) 94%,transparent)}
+.ruler .tick{position:absolute;right:20px;height:1px;width:6px;background:rgba(255,224,138,.5)}
+.ruler .tick.big{width:12px;background:var(--accent)}
+.ruler .tick span{position:absolute;right:16px;top:-6px;font:400 9px var(--f-mono);color:rgba(255,224,138,.75);white-space:nowrap}
+.ruler .thumb{position:absolute;right:12px;width:18px;height:18px;margin-top:-9px;border-radius:50%;border:1.5px solid var(--accent);background:rgba(3,3,8,.8);box-shadow:0 0 18px rgba(255,224,138,.6)}
+.ruler .thumb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--accent)}
+
+/* Lectura de escala */
+.readout{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:calc(env(safe-area-inset-bottom) + 26px);z-index:5;max-width:min(540px,calc(100% - 110px));pointer-events:none;opacity:0;transition:opacity 1s}
+.readout.on{opacity:1}
+.readout .pow{font:500 12px var(--f-mono);letter-spacing:.18em;color:var(--accent)}
+.readout .pow sup{font-size:9px}
+.readout h2{margin:6px 0 4px;font:300 clamp(34px,5.4vw,64px)/1 var(--f-display);letter-spacing:-.03em;transition:opacity .5s}
+.readout h2 em{font-style:italic;color:var(--accent)}
+.readout p{margin:0;color:#bdb6d8;font-size:14px;max-width:46ch;transition:opacity .5s}
+.readout .px{margin-top:12px;font:400 11px var(--f-mono);color:rgba(255,255,255,.55);letter-spacing:.06em}
+
+.controls{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 14px);z-index:6;display:flex;gap:8px;opacity:0;pointer-events:none;transition:opacity 1s}
+.controls.on{opacity:1;pointer-events:auto}
+.controls .et-btn{height:40px;padding:0 16px;font-size:13px;background:var(--glass);backdrop-filter:blur(12px)}
+.controls .et-btn.pri{background:var(--accent)}
+.hint{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 40px);z-index:4;font:400 12px var(--f-mono);letter-spacing:.14em;color:rgba(255,255,255,.7);text-transform:uppercase;pointer-events:none;opacity:0;transition:opacity 1s;text-align:center}
+.hint.on{opacity:1}
+
+.mute{position:fixed;z-index:50;top:calc(env(safe-area-inset-top) + 14px);right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);display:grid;place-items:center;cursor:pointer}
+.mute svg{width:18px}.mute.off .w{opacity:.15}
+
+.stage{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:80px 18px 24px;pointer-events:none}
+.panel{grid-area:1/1;pointer-events:auto;width:min(540px,100%);padding:30px;max-height:calc(100svh - 110px);overflow:auto;transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.panel.hide{opacity:0;transform:translateY(20px);pointer-events:none}
+.panel h1{margin:10px 0 8px;font:300 clamp(40px,6vw,58px)/1 var(--f-display);letter-spacing:-.03em}
+.panel h1 em{font-style:italic;color:var(--accent)}
+.panel .intro{margin:0 0 22px;color:#c9c3e2;font-size:15px}
+.field{margin-bottom:16px}
+.weight{display:flex;align-items:center;gap:14px}
+.weight input{flex:1;accent-color:var(--accent)}
+.weight output{font:300 34px var(--f-display);width:2ch;text-align:right;color:var(--accent)}
+.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px;flex-wrap:wrap}
+select.et-field{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#ffe08a 50%),linear-gradient(135deg,#ffe08a 50%,transparent 50%);background-position:calc(100% - 22px) 50%,calc(100% - 16px) 50%;background-size:6px 6px;background-repeat:no-repeat}
+select.et-field option{background:#111}
+.compare{display:flex;align-items:end;gap:24px;margin:20px 0 6px}
+.compare div{flex:1;text-align:center}
+.compare b{display:block;font:300 64px/1 var(--f-display)}
+.compare small{font:400 10px var(--f-mono);letter-spacing:.18em;color:var(--dim);text-transform:uppercase}
+@media (max-width:560px){.ruler{width:48px}.ruler .tick span{display:none}.readout{max-width:calc(100% - 80px)}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Viaje de escala desde tu escritorio hasta el universo observable"></canvas>
+<a class="et-back" href="/" aria-label="Volver al mazo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 6l-6 6 6 6"/></svg><span>Volver al <b>mazo</b></span></a>
+<button class="mute" id="mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+
+<div class="controls" id="controls">
+  <button class="et-btn pri" id="auto" type="button">Viaje automático</button>
+  <button class="et-btn" id="home" type="button">Volver a la nota</button>
+</div>
+<div class="ruler" id="ruler" role="slider" aria-label="Escala" tabindex="0" aria-valuemin="-1" aria-valuemax="27"><div class="track"></div><div class="thumb" id="thumb"></div></div>
+<div class="readout" id="readout" aria-live="polite">
+  <div class="pow" id="pow"></div>
+  <h2 id="name"></h2>
+  <p id="desc"></p>
+  <div class="px" id="px"></div>
+</div>
+<div class="hint" id="hint">Pellizca, usa la rueda o arrastra la regla para alejarte</div>
+
+<div class="stage">
+  <form class="panel et-panel" id="p1" autocomplete="off">
+    <span class="et-kicker">IV · Asombro, Dacher Keltner</span>
+    <h1>Zoom al <em>asombro</em></h1>
+    <p class="intro">Escribe tu preocupación en una nota. La pondremos sobre tu escritorio y nos alejaremos, a escala real, hasta el borde del universo observable. La nota seguirá ahí.</p>
+    <div class="field"><label class="et-label" for="nota">Tu preocupación</label><input class="et-field" id="nota" maxlength="80" required placeholder="No sé si voy a lograrlo"></div>
+    <div class="field"><label class="et-label" for="ciudad">Desde dónde la escribes</label>
+      <select class="et-field" id="ciudad"></select></div>
+    <div class="field"><label class="et-label" for="peso">¿Cuánto pesa hoy? (1 a 10)</label>
+      <div class="weight"><input type="range" id="peso" min="1" max="10" value="7"><output id="pesoo">7</output></div></div>
+    <div class="actions"><button class="et-btn pri" type="submit">Ponerla sobre el escritorio</button></div>
+  </form>
+
+  <form class="panel et-panel hide" id="p2">
+    <span class="et-kicker">De vuelta en tu escritorio</span>
+    <h1 style="font-size:clamp(32px,4.6vw,46px)">Es la misma nota. <em>¿Pesa igual?</em></h1>
+    <div class="field" style="margin-top:20px"><label class="et-label" for="peso2">¿Cuánto pesa ahora?</label>
+      <div class="weight"><input type="range" id="peso2" min="1" max="10" value="7"><output id="peso2o">7</output></div></div>
+    <div class="compare" id="compare" hidden><div><b id="cb1"></b><small>Antes</small></div><div><b id="cb2" style="color:var(--accent)"></b><small>Después</small></div></div>
+    <p class="intro" id="cmsg" style="margin-top:14px"></p>
+    <div class="actions"><button class="et-btn" type="button" id="again">Otra nota</button><button class="et-btn pri" type="submit" id="save">Guardar</button></div>
+  </form>
+</div>
+
+<script type="module">
+import { $, store, makeAudio, muteButton, clamp, lerp, reduceMotion, makeNoise, fechaHoy } from '/assets/et.js';
+
+/* ========== DATOS ========== */
+const CITIES = [
+  ['Bogotá', 4.711, -74.072], ['Medellín', 6.244, -75.581], ['Cali', 3.452, -76.532], ['Barranquilla', 10.964, -74.796],
+  ['Cartagena', 10.391, -75.479], ['Bucaramanga', 7.119, -73.122], ['Pereira', 4.813, -75.696], ['Manizales', 5.070, -75.517],
+  ['Santa Marta', 11.240, -74.199], ['Cúcuta', 7.893, -72.507], ['Ibagué', 4.438, -75.232], ['Villavicencio', 4.142, -73.626],
+  ['Pasto', 1.214, -77.281], ['Armenia', 4.533, -75.681], ['Tunja', 5.535, -73.367], ['Popayán', 2.444, -76.614],
+];
+const LY = 9.4607e15, AU = 1.496e11;
+// Bandas de escala: [log10 del ancho visible, nombre, descripción]
+const BANDS = [
+  [-1.2, 'Tu <em>nota</em>', 'Siete centímetros y medio de papel. Ahora mismo, todo tu mundo.'],
+  [0.0, 'Tu <em>escritorio</em>', 'Un café a medio tomar, el portátil, la lámpara. La nota en el centro.'],
+  [0.75, 'Tu <em>cuarto</em>', 'Las cuatro paredes donde ocurre la mayoría de las noches largas.'],
+  [2.2, 'Tu <em>barrio</em>', 'Cientos de ventanas encendidas. Detrás de cada una, alguien con su propia nota.'],
+  [3.9, '{city} <em>de noche</em>', 'Millones de personas. Algunas despiertas, pensando en lo mismo que tú.'],
+  [6.0, 'Colombia y <em>el continente</em>', 'Las luces dibujan dónde vivimos. Tu ciudad es un punto entre puntos.'],
+  [7.3, 'La Tierra <em>de noche</em>', 'Todo lo que alguna vez te ha pasado ocurrió sobre esta esfera.'],
+  [8.6, 'La órbita <em>de la Luna</em>', '384.400 km. La luz tarda poco más de un segundo en cruzarla.'],
+  [11.4, 'El <em>Sol</em> y los planetas interiores', 'La Tierra es un punto azul que da una vuelta al año alrededor de una estrella común.'],
+  [13.2, 'El Sistema <em>Solar</em>', 'Hasta Neptuno, a 30 veces la distancia Tierra-Sol. Tu nota sigue en el mismo lugar.'],
+  [15.8, 'La nube <em>de Oort</em>', 'Un halo de hielo a casi un año luz. El borde de lo que llamamos casa.'],
+  [17.6, 'Las estrellas <em>vecinas</em>', 'Alfa Centauri, Sirio, Vega. La luz que ves de ellas salió hace años.'],
+  [21.0, 'La Vía <em>Láctea</em>', 'Cien mil años luz de lado a lado. Unos cuatrocientos mil millones de soles.'],
+  [23.0, 'El Grupo <em>Local</em>', 'Andrómeda viene hacia nosotros. Llegará en unos 4.500 millones de años.'],
+  [25.2, 'La red <em>cósmica</em>', 'Las galaxias se agrupan en filamentos, como neuronas de algo enorme.'],
+  [26.7, 'El universo <em>observable</em>', '93.000 millones de años luz. Todo lo que la luz ha alcanzado a contarnos.'],
+];
+const LMIN = -1.25, LMAX = 27.1;
+
+/* ========== ESTADO ========== */
+const cv = $('#c'), g = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+const LSTART = -.82;
+let L = LSTART, Lt = L; // log10(metros visibles en el lado menor de la pantalla)
+let note = '', city = CITIES[1], w1 = 7, maxL = L, started = false, auto = null, returned = false;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; buildRuler(); }
+addEventListener('resize', resize);
+
+/* ========== PRERRENDERS ========== */
+const R = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
+const off = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+const N2 = makeNoise(9);
+
+// Galaxia espiral (vista cenital)
+const [galC, gg] = off(1400);
+{
+  gg.fillStyle = '#000'; gg.fillRect(0, 0, 1400, 1400); gg.globalCompositeOperation = 'lighter';
+  const cx = 700, core = gg.createRadialGradient(cx, cx, 0, cx, cx, 260); core.addColorStop(0, 'rgba(255,236,200,.95)'); core.addColorStop(.3, 'rgba(255,200,150,.35)'); core.addColorStop(1, 'rgba(0,0,0,0)');
+  gg.fillStyle = core; gg.fillRect(0, 0, 1400, 1400);
+  for (let i = 0; i < 90000; i++) {
+    const arm = i % 4, r = Math.pow(R(), .8) * 640, a = arm * Math.PI / 2 + Math.log(1 + r / 40) * 2.3 + (R() - .5) * (.5 + 50 / (r + 20));
+    const x = cx + Math.cos(a) * r + (R() - .5) * 24, y = cx + Math.sin(a) * r + (R() - .5) * 24;
+    const hot = R(); gg.fillStyle = hot < .15 ? 'rgba(170,200,255,.55)' : hot < .2 ? 'rgba(255,140,170,.5)' : 'rgba(255,235,210,.35)';
+    const s = R() < .02 ? 2.2 : 1; gg.fillRect(x, y, s, s);
+  }
+  for (let i = 0; i < 260; i++) { const arm = i % 4, r = 80 + R() * 520, a = arm * Math.PI / 2 + Math.log(1 + r / 40) * 2.3 + .18; const x = cx + Math.cos(a) * r, y = cx + Math.sin(a) * r, s = 6 + R() * 16; const gr = gg.createRadialGradient(x, y, 0, x, y, s); gr.addColorStop(0, 'rgba(255,120,170,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); gg.fillStyle = gr; gg.fillRect(x - s, y - s, s * 2, s * 2); }
+  gg.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 2600; i++) { const arm = i % 4, r = 60 + R() * 560, a = arm * Math.PI / 2 + Math.log(1 + r / 40) * 2.3 - .2; gg.fillStyle = 'rgba(0,0,0,.18)'; gg.beginPath(); gg.arc(cx + Math.cos(a) * r, cx + Math.sin(a) * r, 3 + R() * 7, 0, 7); gg.fill(); }
+}
+const GAL_SIZE = 1.25e21 * (1400 / 1280); // metros que abarca el lienzo
+const SUN_FROM_CENTER = 26000 * LY;
+
+// Red cósmica
+const [webC, wg] = off(1400);
+{
+  wg.fillStyle = '#000'; wg.fillRect(0, 0, 1400, 1400);
+  const nodes = Array.from({ length: 160 }, () => [R() * 1400, R() * 1400, R()]);
+  wg.globalCompositeOperation = 'lighter';
+  for (const a of nodes) {
+    const near = nodes.map(b => [b, Math.hypot(a[0] - b[0], a[1] - b[1])]).sort((x, y) => x[1] - y[1]).slice(1, 4);
+    for (const [b, d] of near) { if (d > 260) continue; const n = Math.floor(d * 2.4); for (let k = 0; k < n; k++) { const t = R(), x = lerp(a[0], b[0], t) + (R() - .5) * 18 * Math.sin(t * Math.PI), y = lerp(a[1], b[1], t) + (R() - .5) * 18 * Math.sin(t * Math.PI); wg.fillStyle = `rgba(${150 + R() * 80},${140 + R() * 60},255,.22)`; wg.fillRect(x, y, 1.2, 1.2); } }
+    const s = 10 + a[2] * 26, gr = wg.createRadialGradient(a[0], a[1], 0, a[0], a[1], s); gr.addColorStop(0, 'rgba(255,220,255,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); wg.fillStyle = gr; wg.fillRect(a[0] - s, a[1] - s, s * 2, s * 2);
+  }
+  // borde: fondo de microondas
+  wg.globalCompositeOperation = 'destination-in'; const m = wg.createRadialGradient(700, 700, 520, 700, 700, 700); m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)'); wg.fillStyle = m; wg.fillRect(0, 0, 1400, 1400);
+}
+const UNI = 8.8e26;
+
+// Luces de ciudad (60 km)
+const [cityC, cg] = off(1400);
+const CITY_SIZE = 6e4;
+function buildCity() {
+  cg.clearRect(0, 0, 1400, 1400); cg.fillStyle = '#050509'; cg.fillRect(0, 0, 1400, 1400);
+  const rr = (s => () => (s = (s * 48271) % 2147483647) / 2147483647)(Math.round((city[1] + 90) * 1000));
+  cg.globalCompositeOperation = 'lighter';
+  const roads = [];
+  for (let k = 0; k < 26; k++) { let x = 700, y = 700, a = rr() * 6.28; const pts = []; for (let s = 0; s < 70; s++) { a += (rr() - .5) * .5; x += Math.cos(a) * 9; y += Math.sin(a) * 9; pts.push([x, y]); } roads.push(pts); }
+  for (const pts of roads) for (const [x, y] of pts) { const d = Math.hypot(x - 700, y - 700), n = Math.max(0, 6 - d / 70); for (let i = 0; i < n * 3; i++) { cg.fillStyle = `rgba(255,${170 + rr() * 50},${90 + rr() * 50},${.25 + rr() * .4})`; cg.fillRect(x + (rr() - .5) * 26, y + (rr() - .5) * 26, 1.4, 1.4); } }
+  for (let i = 0; i < 26000; i++) { const r = Math.pow(rr(), 2.2) * 420, a = rr() * 6.28, x = 700 + Math.cos(a) * r * 1.2, y = 700 + Math.sin(a) * r * .8; cg.fillStyle = `rgba(255,${180 + rr() * 50},${100 + rr() * 60},${.18 + rr() * .3})`; cg.fillRect(x, y, 1.1, 1.1); }
+  const glow = cg.createRadialGradient(700, 700, 0, 700, 700, 380); glow.addColorStop(0, 'rgba(255,170,90,.22)'); glow.addColorStop(1, 'rgba(0,0,0,0)'); cg.fillStyle = glow; cg.fillRect(0, 0, 1400, 1400);
+  cg.globalCompositeOperation = 'source-over';
+}
+
+// Barrio (2 km): manzanas, techos, ventanas, postes
+const [hoodC, hg] = off(1600);
+const HOOD_SIZE = 2000;
+{
+  hg.fillStyle = '#0a0a10'; hg.fillRect(0, 0, 1600, 1600);
+  const block = 64, street = 12;
+  for (let by = -1; by < 1600 / (block + street) + 1; by++) for (let bx = -1; bx < 1600 / (block + street) + 1; bx++) {
+    const x0 = bx * (block + street) + (by % 2) * 10, y0 = by * (block + street);
+    for (let k = 0; k < 6; k++) { const hx = x0 + (k % 3) * 21, hy = y0 + Math.floor(k / 3) * 32, hw = 18 + R() * 2, hh = 28; hg.fillStyle = `hsl(${15 + R() * 25},${15 + R() * 15}%,${10 + R() * 8}%)`; hg.fillRect(hx, hy, hw, hh); hg.fillStyle = 'rgba(255,255,255,.04)'; hg.fillRect(hx, hy, hw, hh / 2);
+      if (R() < .55) { hg.fillStyle = `rgba(255,${190 + R() * 40},120,${.5 + R() * .4})`; hg.fillRect(hx + 4 + R() * 8, hy + 4 + R() * 18, 3, 2); } }
+    hg.fillStyle = 'rgba(255,200,120,.9)'; hg.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 4; k++) { const lx = x0 - street / 2, ly = y0 + k * 20; const gr = hg.createRadialGradient(lx, ly, 0, lx, ly, 10); gr.addColorStop(0, 'rgba(255,190,110,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); hg.fillStyle = gr; hg.fillRect(lx - 10, ly - 10, 20, 20); }
+    hg.globalCompositeOperation = 'source-over';
+  }
+  // tu casa en el centro, con la ventana encendida
+  hg.fillStyle = '#2a1e1a'; hg.fillRect(788, 785, 24, 30); hg.fillStyle = '#ffd38a'; hg.fillRect(799, 798, 4, 3);
+}
+
+// Globo terráqueo (proyección ortográfica centrada en tu ciudad)
+const [globeC, glg] = off(720);
+const EARTH = 1.2742e7;
+let earthImg = null, earthData = null;
+function buildGlobe() {
+  const S = 720, r = S / 2 - 2; glg.clearRect(0, 0, S, S);
+  const out = glg.createImageData(S, S), d = out.data;
+  const lat0 = city[1] * Math.PI / 180, lon0 = city[2] * Math.PI / 180, sl = Math.sin(lat0), cl = Math.cos(lat0);
+  const iw = earthData ? earthData.width : 0, ih = earthData ? earthData.height : 0, src = earthData ? earthData.data : null;
+  for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+    const x = (px - S / 2) / r, y = (S / 2 - py) / r, rho = Math.hypot(x, y); if (rho > 1) continue;
+    const c = Math.asin(rho), sc = Math.sin(c), cc = Math.cos(c);
+    const lat = rho ? Math.asin(cc * sl + y * sc * cl / rho) : lat0, lon = lon0 + Math.atan2(x * sc, rho * cl * cc - y * sl * sc);
+    const i = (py * S + px) * 4, limb = Math.pow(cc, .35);
+    if (src) { let u = ((lon / (2 * Math.PI) + .5) % 1 + 1) % 1, v = .5 - lat / Math.PI; const k = ((v * ih | 0) * iw + (u * iw | 0)) * 4; d[i] = src[k] * limb * 1.15; d[i + 1] = src[k + 1] * limb * 1.1; d[i + 2] = src[k + 2] * limb + 8 * (1 - cc); }
+    else { const n = N2.fbm(lon * 3, lat * 3, 4); d[i] = d[i + 1] = n > .05 ? 40 : 8; d[i + 2] = n > .05 ? 30 : 20; }
+    d[i + 3] = 255;
+  }
+  glg.putImageData(out, 0, 0);
+  const at = glg.createRadialGradient(S / 2, S / 2, r * .9, S / 2, S / 2, r); at.addColorStop(0, 'rgba(80,140,255,0)'); at.addColorStop(1, 'rgba(110,170,255,.55)');
+  glg.fillStyle = at; glg.beginPath(); glg.arc(S / 2, S / 2, r, 0, 7); glg.fill();
+}
+const img = new Image(); img.crossOrigin = 'anonymous';
+img.onload = () => { const [c, x] = off(img.width, img.height); x.drawImage(img, 0, 0); earthData = x.getImageData(0, 0, img.width, img.height); buildGlobe(); };
+img.src = '/assets/earth-night.jpg';
+
+// Estrellas de fondo y vecinas
+const bgStars = Array.from({ length: 900 }, () => [R(), R(), R()]);
+const NEIGH = [['Alfa Centauri', 4.24, 200, '#ffe9c4'], ['Estrella de Barnard', 5.96, 80, '#ff9a7a'], ['Sirio', 8.6, 300, '#cfe0ff'], ['Épsilon Eridani', 10.5, 30, '#ffc890'], ['Procyon', 11.4, 130, '#fff3d6'], ['Altair', 16.7, 20, '#e8f0ff'], ['Vega', 25, 340, '#cddcff'], ['Arturo', 36.7, 110, '#ffb86b'], ['Capella', 42.9, 250, '#ffe7a8'], ['Aldebarán', 65, 60, '#ff9a5a'], ['Betelgeuse', 548, 170, '#ff7a4a'], ['Rigel', 860, 210, '#bcd2ff']]
+  .map(([n, d, a, c]) => ({ n, d: d * LY, a: a * Math.PI / 180, c }));
+const nearField = Array.from({ length: 700 }, () => ({ r: Math.pow(R(), .5) * 1200 * LY, a: R() * 6.28, b: .3 + R() * .7 }));
+const PLANETS = [['Mercurio', .39, '#b7a8a0', 2], ['Venus', .72, '#f3d7a0', 3], ['Tierra', 1, '#7fb4ff', 3], ['Marte', 1.52, '#ff8a5a', 2.4], ['Júpiter', 5.2, '#f1c69a', 5], ['Saturno', 9.54, '#efd9a8', 4.5], ['Urano', 19.2, '#a9e6ef', 3.5], ['Neptuno', 30.1, '#7f9cff', 3.5]];
+
+// Campo de galaxias lejanas (Grupo Local y más allá)
+const GALS = [];
+for (let i = 0; i < 500; i++) { const r = Math.pow(10, 22.4 + R() * 1.6), a = R() * 6.28; GALS.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, s: R(), h: R() }); }
+{ // el resto sigue los filamentos de la red cósmica
+  const d = wg.getImageData(0, 0, 1400, 1400).data; let tries = 0;
+  while (GALS.length < 5200 && tries++ < 400000) { const x = R() * 1400 | 0, y = R() * 1400 | 0, v = d[(y * 1400 + x) * 4 + 2]; if (v < 60 || R() * 255 > v) continue;
+    GALS.push({ x: ((x + R() - .5) / 1400 - .5) * UNI, y: ((y + R() - .5) / 1400 - .5) * UNI, s: R(), h: R() }); }
+}
+function drawGalaxyField(ppm, sm) {
+  const al = clamp((Math.log10(Math.min(W, H) / ppm) - 21.6) / 1.2); if (al <= 0) return;
+  g.globalCompositeOperation = 'lighter';
+  for (const k of GALS) { const x = W / 2 + k.x * ppm, y = H / 2 + k.y * ppm; if (x < -4 || x > W + 4 || y < -4 || y > H + 4) continue; const sz = Math.max(.8, Math.min(3, 6e20 * ppm * (.5 + k.s))); g.globalAlpha = al * (.35 + .5 * k.s); g.fillStyle = k.h < .3 ? '#bcd0ff' : k.h < .5 ? '#ffd2e6' : '#fff0d8'; g.beginPath(); g.ellipse(x, y, sz, sz * .55, k.h * 6, 0, 7); g.fill(); }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+
+/* ========== DIBUJO ========== */
+const fade = (px, a, b, c, d) => clamp((px - a) / (b - a)) * (1 - clamp((px - c) / (d - c)));
+const smin = () => Math.min(W, H);
+function drawImageLayer(im, sizeM, ox, oy, ppm, alpha, comp = 'lighter') {
+  const s = sizeM * ppm; if (s < 2 || alpha <= 0) return;
+  const x = W / 2 + ox * ppm - s / 2, y = H / 2 + oy * ppm - s / 2;
+  if (x > W || y > H || x + s < 0 || y + s < 0) return;
+  g.globalAlpha = alpha; g.globalCompositeOperation = comp; g.drawImage(im, x, y, s, s); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+function ring(cx, cy, r, col, lw = 1, dash) { if (r < .5 || r > 1e6) return; g.strokeStyle = col; g.lineWidth = lw; if (dash) g.setLineDash(dash); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); g.setLineDash([]); }
+function label(x, y, t, col = 'rgba(255,255,255,.75)', al = 1) { if (al <= .02) return; g.globalAlpha = al; g.fillStyle = col; g.font = '500 10px "JetBrains Mono",monospace'; g.fillText(t, x + 8, y - 6); g.globalAlpha = 1; }
+
+function drawRoom(ppm, al) {
+  if (al <= 0) return; const cx = W / 2, cy = H / 2; g.save(); g.globalAlpha = al; g.translate(cx, cy); g.scale(ppm, ppm);
+  // origen = la nota. El cuarto mide 3.6 x 4.2 m; el escritorio está contra la pared superior
+  const rx = -2.2, ry = -.75, rw = 3.6, rh = 4.2;
+  g.fillStyle = '#1c1712'; g.fillRect(rx - .15, ry - .15, rw + .3, rh + .3);
+  const wood = g.createLinearGradient(rx, 0, rx + rw, 0); wood.addColorStop(0, '#5a4130'); wood.addColorStop(1, '#4a3324'); g.fillStyle = wood; g.fillRect(rx, ry, rw, rh);
+  g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1 / ppm; for (let x = rx; x < rx + rw; x += .18) { g.beginPath(); g.moveTo(x, ry); g.lineTo(x, ry + rh); g.stroke(); }
+  g.fillStyle = 'rgba(140,90,120,.35)'; g.beginPath(); g.ellipse(-.4, 1.6, 1.1, .75, 0, 0, 7); g.fill(); // tapete
+  g.fillStyle = '#2c3550'; g.fillRect(rx + .15, ry + 2.0, 1.45, 2.0); g.fillStyle = '#d9d2e8'; g.fillRect(rx + .25, ry + 2.1, 1.25, .45); g.fillStyle = '#3c4a70'; g.fillRect(rx + .15, ry + 2.75, 1.45, 1.25); // cama
+  g.fillStyle = '#2b5a3a'; g.beginPath(); g.arc(rx + rw - .35, ry + rh - .35, .26, 0, 7); g.fill(); g.fillStyle = '#3f7d52'; g.beginPath(); g.arc(rx + rw - .4, ry + rh - .4, .15, 0, 7); g.fill(); // planta
+  g.fillStyle = 'rgba(150,180,255,.35)'; g.fillRect(rx + rw - .06, ry + .8, .1, 1.4); // ventana
+  const moon = g.createLinearGradient(rx + rw, 0, rx + rw - 1.4, 0); moon.addColorStop(0, 'rgba(160,190,255,.22)'); moon.addColorStop(1, 'rgba(160,190,255,0)'); g.fillStyle = moon; g.beginPath(); g.moveTo(rx + rw, ry + .8); g.lineTo(rx + rw - 1.4, ry + 1.1); g.lineTo(rx + rw - 1.4, ry + 2.6); g.lineTo(rx + rw, ry + 2.2); g.fill();
+  g.fillStyle = '#211a14'; g.fillRect(rx - .15, ry - .15, rw + .3, .15); g.fillRect(rx - .15, ry - .15, .15, rh + .3); g.fillRect(rx + rw, ry - .15, .15, rh + .3); g.fillRect(rx - .15, ry + rh, rw + .3, .15);
+  g.fillStyle = '#211a14'; g.fillRect(rx + 1.8, ry + rh - .02, .9, .2); // puerta
+  g.restore();
+}
+function drawDesk(ppm, al) {
+  if (al <= 0) return; const cx = W / 2, cy = H / 2; g.save(); g.globalAlpha = al; g.translate(cx, cy); g.scale(ppm, ppm);
+  const dx = -.75, dy = -.42, dw = 1.4, dh = .7;
+  g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = .08 * ppm; g.shadowOffsetY = .02 * ppm;
+  const top = g.createLinearGradient(dx, dy, dx + dw, dy + dh); top.addColorStop(0, '#8a6446'); top.addColorStop(1, '#6b4a33'); g.fillStyle = top; g.fillRect(dx, dy, dw, dh); g.shadowBlur = 0; g.shadowOffsetY = 0;
+  g.strokeStyle = 'rgba(40,20,10,.22)'; g.lineWidth = 1 / ppm; for (let i = 0; i < 26; i++) { const y = dy + i * dh / 26; g.beginPath(); g.moveTo(dx, y); for (let x = dx; x <= dx + dw; x += .05) g.lineTo(x, y + Math.sin(x * 9 + i) * .004); g.stroke(); }
+  const lamp = g.createRadialGradient(.48, -.25, 0, .48, -.25, .6); lamp.addColorStop(0, 'rgba(255,214,150,.5)'); lamp.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = lamp; g.fillRect(dx, dy, dw, dh);
+  g.fillStyle = '#2a2a2e'; g.beginPath(); g.arc(.5, -.27, .07, 0, 7); g.fill(); g.fillStyle = '#ffe2a8'; g.beginPath(); g.arc(.5, -.27, .035, 0, 7); g.fill();
+  g.fillStyle = '#1d1e24'; g.fillRect(-.6, -.3, .34, .23); g.fillStyle = '#2d3040'; g.fillRect(-.585, -.29, .31, .17); g.fillStyle = 'rgba(150,170,255,.35)'; g.fillRect(-.57, -.28, .28, .15); // portátil
+  g.fillStyle = '#e9e1d6'; g.beginPath(); g.arc(.22, .12, .045, 0, 7); g.fill(); g.fillStyle = '#4a2c1c'; g.beginPath(); g.arc(.22, .12, .034, 0, 7); g.fill(); g.strokeStyle = '#e9e1d6'; g.lineWidth = .01; g.beginPath(); g.arc(.272, .12, .015, -1.2, 1.2); g.stroke(); // café
+  g.save(); g.translate(-.12, .16); g.rotate(.5); g.fillStyle = '#f2c14e'; g.fillRect(-.08, -.004, .16, .008); g.fillStyle = '#333'; g.fillRect(.08, -.004, .012, .008); g.restore(); // lápiz
+  g.restore();
+}
+function drawNote(ppm) {
+  const s = .076 * ppm, cx = W / 2, cy = H / 2;
+  if (s >= 4) {
+    g.save(); g.translate(cx, cy); g.rotate(-.04);
+    g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = s * .08; g.shadowOffsetY = s * .04;
+    const p = g.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2); p.addColorStop(0, '#ffe98f'); p.addColorStop(1, '#f7d55e'); g.fillStyle = p; g.fillRect(-s / 2, -s / 2, s, s); g.shadowBlur = 0; g.shadowOffsetY = 0;
+    g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(-s / 2, -s / 2, s, s * .12);
+    if (s > 30) {
+      g.fillStyle = '#3b2d7a'; const fs = s * .14; g.font = `700 ${fs}px Caveat, cursive`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const words = note.split(' '), lines = []; let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > s * .82 && line) { lines.push(line); line = w; } else line = t; } lines.push(line);
+      const lh = fs * 1.05; lines.slice(0, 6).forEach((l, i) => g.fillText(l, 0, (i - (Math.min(lines.length, 6) - 1) / 2) * lh));
+    }
+    g.restore();
+  }
+  // marcador cuando la nota ya es casi invisible
+  const m = clamp((10 - s) / 8);
+  if (m > 0) {
+    const t = performance.now() / 1000, pr = 14 + Math.sin(t * 2.4) * 3;
+    g.globalAlpha = m; g.strokeStyle = '#ffe08a'; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, pr, 0, 7); g.stroke();
+    g.beginPath(); g.moveTo(cx + pr * .7, cy - pr * .7); g.lineTo(cx + 46, cy - 46); g.lineTo(cx + 120, cy - 46); g.stroke();
+    g.fillStyle = '#ffe08a'; g.fillRect(cx - .5, cy - .5, Math.max(1, s), Math.max(1, s));
+    g.font = '500 10px "JetBrains Mono",monospace'; g.fillText('TU NOTA', cx + 50, cy - 52);
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.font = 'italic 13px Fraunces,serif'; g.fillText(note.length > 26 ? note.slice(0, 25) + '…' : note, cx + 50, cy - 30);
+    g.globalAlpha = 1;
+  }
+}
+
+function draw() {
+  const sm = smin(), ppm = sm / Math.pow(10, L), cx = W / 2, cy = H / 2, t = performance.now() / 1000;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = '#030308'; g.fillRect(0, 0, W, H);
+  // cielo de fondo: se intensifica al salir de la Tierra
+  const sk = clamp((L - 7) / 3);
+  if (sk > 0) for (const s of bgStars) { g.globalAlpha = sk * (.2 + .5 * s[2]) * (.8 + .2 * Math.sin(t + s[2] * 20)); g.fillStyle = '#d8d6ff'; g.fillRect(s[0] * W, s[1] * H, s[2] > .9 ? 1.6 : 1, s[2] > .9 ? 1.6 : 1); }
+  g.globalAlpha = 1;
+
+  // Universo observable y red cósmica
+  const uniPx = UNI * ppm;
+  drawImageLayer(webC, UNI, 0, 0, ppm, fade(uniPx, 4, 200, sm * 3, sm * 14));
+  drawGalaxyField(ppm, sm);
+  if (uniPx > 20 && uniPx < sm * 8) ring(cx, cy, uniPx / 2, `rgba(255,170,120,${.5 * clamp((sm * 8 - uniPx) / (sm * 4))})`, 1.2);
+  // Grupo Local: Andrómeda
+  const andX = 2.4e22, andY = -.9e22, andPx = 2.2e21 * ppm;
+  drawImageLayer(galC, 2.2e21 * 1.1, andX, andY, ppm, fade(andPx, 3, 30, sm * 3, sm * 10) * .8);
+  if (andPx > 3 && andPx < sm) label(cx + andX * ppm, cy + andY * ppm, 'ANDRÓMEDA', 'rgba(255,224,138,.8)', fade(andPx, 3, 20, sm * .5, sm));
+  // Vía Láctea (el Sol está a 26.000 años luz del centro)
+  const galPx = GAL_SIZE * ppm;
+  drawImageLayer(galC, GAL_SIZE, -SUN_FROM_CENTER, 0, ppm, fade(galPx, 2, 40, sm * 18, sm * 120));
+  if (galPx > 30 && galPx < sm * 3) label(cx - SUN_FROM_CENTER * ppm, cy - galPx * .45, 'VÍA LÁCTEA', 'rgba(255,224,138,.8)', fade(galPx, 30, 120, sm * 1.5, sm * 3));
+  // Estrellas vecinas
+  const nf = fade(1200 * LY * ppm, 40, 300, sm * 40, sm * 400);
+  if (nf > 0) {
+    g.globalCompositeOperation = 'lighter';
+    for (const s of nearField) { const x = cx + Math.cos(s.a) * s.r * ppm, y = cy + Math.sin(s.a) * s.r * ppm; if (x < 0 || x > W || y < 0 || y > H) continue; g.globalAlpha = nf * s.b; g.fillStyle = '#e8e4ff'; g.fillRect(x, y, 1.3, 1.3); }
+    for (const s of NEIGH) { const x = cx + Math.cos(s.a) * s.d * ppm, y = cy + Math.sin(s.a) * s.d * ppm; if (x < -50 || x > W + 50 || y < -50 || y > H + 50) continue; const d = s.d * ppm; const al = nf * fade(d, 6, 40, sm * 2, sm * 6);
+      if (al <= 0) continue; const gr = g.createRadialGradient(x, y, 0, x, y, 9); gr.addColorStop(0, s.c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = al; g.fillStyle = gr; g.fillRect(x - 9, y - 9, 18, 18); g.globalCompositeOperation = 'source-over'; label(x, y, s.n.toUpperCase() + ' · ' + (s.d / LY).toLocaleString('es-CO') + ' AL', 'rgba(255,255,255,.75)', al); g.globalCompositeOperation = 'lighter'; }
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
+  // Nube de Oort
+  const oortR = 50000 * AU * ppm;
+  if (oortR > 30 && oortR < sm * 30) { const al = fade(oortR, 30, 150, sm * 4, sm * 30); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 1800; i++) { const a = i * 2.39996, rr = oortR * (.35 + ((i * 0.618) % 1) * .9); g.globalAlpha = al * .75; g.fillStyle = '#9ec8ff'; g.fillRect(cx - AU * ppm + Math.cos(a) * rr, cy + Math.sin(a) * rr, 1.5, 1.5); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+  // Sistema Solar: el Sol a 1 UA; las órbitas pasan por la Tierra (la nota)
+  const auPx = AU * ppm;
+  if (auPx > .05 && auPx < sm * 600) {
+    const sx = cx - auPx, sy = cy, al = fade(auPx, .05, 2, sm * 60, sm * 600);
+    for (const [n, a, c, r] of PLANETS) {
+      const or = a * auPx; if (or > sm * 8 || or < 2) continue;
+      const oal = al * fade(or, 2, 20, sm * 2, sm * 8);
+      ring(sx, sy, or, `rgba(255,224,138,${.22 * oal})`, 1);
+      const ang = n === 'Tierra' ? 0 : (a * 7.3 + t * .02 / Math.sqrt(a)), px = sx + Math.cos(ang) * or, py = sy + Math.sin(ang) * or;
+      if (n !== 'Tierra') { g.globalAlpha = oal; g.fillStyle = c; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); g.globalAlpha = 1; label(px, py, n.toUpperCase(), 'rgba(255,255,255,.65)', oal * fade(or, 30, 80, sm, sm * 3)); }
+    }
+    const sunR = Math.max(3, 6.96e8 * ppm), gl = g.createRadialGradient(sx, sy, 0, sx, sy, sunR * 6 + 30);
+    gl.addColorStop(0, `rgba(255,250,230,${al})`); gl.addColorStop(.08, `rgba(255,220,140,${al * .9})`); gl.addColorStop(.4, `rgba(255,150,60,${al * .25})`); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = gl; g.beginPath(); g.arc(sx, sy, sunR * 6 + 30, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = `rgba(255,248,225,${al})`; g.beginPath(); g.arc(sx, sy, sunR, 0, 7); g.fill();
+    label(sx, sy - sunR, 'SOL', '#ffe08a', al * fade(auPx, 8, 40, sm * 2, sm * 20));
+  }
+  // Luna
+  const moonD = 3.844e8 * ppm;
+  if (moonD > 4 && moonD < sm * 20) { const al = fade(moonD, 4, 30, sm * 3, sm * 20); ring(cx, cy, moonD, `rgba(220,220,255,${.25 * al})`, 1, [3, 5]); const ma = t * .03 + 2.2, mx = cx + Math.cos(ma) * moonD, my = cy + Math.sin(ma) * moonD; g.globalAlpha = al; g.fillStyle = '#d9d6e8'; g.beginPath(); g.arc(mx, my, Math.max(1.6, 1.737e6 * ppm), 0, 7); g.fill(); g.globalAlpha = 1; label(mx, my, 'LUNA', 'rgba(255,255,255,.7)', al); }
+  // Tierra
+  const ePx = EARTH * ppm;
+  if (ePx > 1.5) {
+    const al = fade(ePx, 1.5, 8, sm * 25, sm * 70);
+    if (al > 0) { g.globalAlpha = al; const ag = g.createRadialGradient(cx, cy, ePx * .48, cx, cy, ePx * .62); ag.addColorStop(0, 'rgba(90,150,255,.35)'); ag.addColorStop(1, 'rgba(90,150,255,0)'); g.fillStyle = ag; g.beginPath(); g.arc(cx, cy, ePx * .62, 0, 7); g.fill(); g.drawImage(globeC, cx - ePx / 2, cy - ePx / 2, ePx, ePx); g.globalAlpha = 1; }
+  }
+  // Ciudad
+  drawImageLayer(cityC, CITY_SIZE, 0, 0, ppm, fade(CITY_SIZE * ppm, 6, 60, sm * 14, sm * 40) * 1, 'lighter');
+  // Barrio
+  const hPx = HOOD_SIZE * ppm;
+  if (hPx > 20) { const al = fade(hPx, 20, 220, sm * 60, sm * 500); drawImageLayer(hoodC, HOOD_SIZE, 0, 0, ppm, al, 'source-over'); if (al > 0 && hPx > sm * .8) { const vg = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * .7); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(3,3,8,${al * .7})`); g.fillStyle = vg; g.fillRect(0, 0, W, H); } }
+  // Cuarto, escritorio, nota
+  drawRoom(ppm, fade(4.5 * ppm, 3, 40, sm * 6, sm * 16));
+  drawDesk(ppm, fade(1.5 * ppm, 4, 40, sm * 18, sm * 60));
+  drawNote(ppm);
+}
+
+/* ========== LECTURA ========== */
+const fmtNum = (v) => v.toLocaleString('es-CO', { maximumFractionDigits: v < 10 ? 1 : 0 });
+function human(m) {
+  if (m < 1) return fmtNum(m * 100) + ' cm';
+  if (m < 1000) return fmtNum(m) + ' m';
+  if (m < 1e9) return fmtNum(m / 1000) + ' km';
+  if (m < .05 * LY) return fmtNum(m / AU) + ' UA';
+  if (m < 1e6 * LY) return fmtNum(m / LY) + ' años luz';
+  if (m < 1e9 * LY) return fmtNum(m / LY / 1e6) + ' millones de años luz';
+  return fmtNum(m / LY / 1e9) + ' mil millones de años luz';
+}
+let lastBand = -1;
+function readout() {
+  let b = 0; for (let i = 0; i < BANDS.length; i++) if (L >= BANDS[i][0] - .5) b = i;
+  if (b !== lastBand) {
+    lastBand = b; const [, n, d] = BANDS[b];
+    const h2 = $('#name'), p = $('#desc'); h2.style.opacity = p.style.opacity = 0;
+    setTimeout(() => { h2.innerHTML = n.replace('{city}', city[0]); p.textContent = d; h2.style.opacity = p.style.opacity = 1; }, 250);
+    if (started && b > 0) chime(b);
+  }
+  const m = Math.pow(10, L), e = Math.floor(L);
+  $('#pow').innerHTML = `ANCHO VISIBLE · 10<sup>${e}</sup> m · ${human(m)}`;
+  const px = .076 / m * smin();
+  $('#px').textContent = px >= 1 ? `Tu nota ocupa ${fmtNum(px)} píxeles de ancho` : `Tu nota ocupa ${px.toExponential(1).replace('.', ',').replace('e', ' × 10^')} píxeles`;
+  const th = $('#thumb'); th.style.top = (1 - (L - LMIN) / (LMAX - LMIN)) * 100 + '%'; $('#ruler').setAttribute('aria-valuenow', L.toFixed(1)); $('#ruler').setAttribute('aria-valuetext', human(m));
+}
+
+/* ========== REGLA ========== */
+function buildRuler() {
+  const r = $('#ruler'); r.querySelectorAll('.tick').forEach(x => x.remove());
+  for (let e = -1; e <= 27; e++) { const d = document.createElement('div'); d.className = 'tick' + (e % 3 === 0 ? ' big' : ''); d.style.top = (1 - (e - LMIN) / (LMAX - LMIN)) * 100 + '%'; if (e % 3 === 0) d.innerHTML = `<span>10^${e}</span>`; r.appendChild(d); }
+}
+function rulerSet(e) { const r = $('#ruler').getBoundingClientRect(); Lt = clamp(LMIN + (1 - (e.clientY - r.top) / r.height) * (LMAX - LMIN), LMIN, LMAX); stopAuto(); }
+$('#ruler').addEventListener('pointerdown', e => { $('#ruler').setPointerCapture(e.pointerId); rulerSet(e); });
+$('#ruler').addEventListener('pointermove', e => { if (e.buttons) rulerSet(e); });
+$('#ruler').addEventListener('keydown', e => { if (e.key === 'ArrowUp') Lt = clamp(Lt + .5, LMIN, LMAX); if (e.key === 'ArrowDown') Lt = clamp(Lt - .5, LMIN, LMAX); });
+
+/* ========== GESTOS ========== */
+const ptrs = new Map(); let pinch0 = 0, L0 = 0, drag0 = null;
+cv.addEventListener('wheel', e => { if (!started) return; e.preventDefault(); stopAuto(); Lt = clamp(Lt + e.deltaY * .0025, LMIN, LMAX); }, { passive: false });
+cv.addEventListener('pointerdown', e => { if (!started) return; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); L0 = Lt; } else { drag0 = [e.clientY, Lt]; } });
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); stopAuto(); Lt = clamp(L0 - Math.log10(d / pinch0) * 2.2, LMIN, LMAX); }
+  else if (drag0) { stopAuto(); Lt = clamp(drag0[1] + (e.clientY - drag0[0]) * .02, LMIN, LMAX); }
+});
+const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = 0; if (!ptrs.size) drag0 = null; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+addEventListener('keydown', e => { if (!started || e.target.closest('input,select,textarea')) return; if (e.key === '-' || e.key === 'ArrowDown') { stopAuto(); Lt = clamp(Lt + .4, LMIN, LMAX); } if (e.key === '+' || e.key === '=' || e.key === 'ArrowUp') { stopAuto(); Lt = clamp(Lt - .4, LMIN, LMAX); } });
+
+/* ========== VIAJE AUTOMÁTICO ========== */
+function stopAuto() { if (auto) { auto = null; $('#auto').textContent = 'Viaje automático'; } }
+function startAuto(target) { auto = { target, speed: target > L ? 1 : -1 }; $('#auto').textContent = 'Pausar'; }
+$('#auto').onclick = () => { audio.init(); if (auto) return stopAuto(); startAuto(L > LMAX - .3 ? LSTART : LMAX - .05); };
+$('#home').onclick = () => { audio.init(); startAuto(LSTART); };
+
+/* ========== MÚSICA QUE CRECE ========== */
+const audio = makeAudio(); muteButton(audio, $('#mute'));
+const voices = [];
+audio.onReady(ac => {
+  // La menor 9 abierta, voz por voz según la escala
+  [[55, 'sine', 0], [110, 'triangle', 2], [164.81, 'sine', 5], [220, 'triangle', 8], [246.94, 'sine', 11], [329.63, 'sine', 14], [440, 'sine', 17], [493.88, 'sine', 20], [659.25, 'sine', 23], [987.77, 'sine', 25]].forEach(([f, type, at]) => {
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), gn = ac.createGain(), lf = ac.createOscillator(), lg = ac.createGain();
+    o.type = o2.type = type; o.frequency.value = f; o2.frequency.value = f * 1.003; lf.frequency.value = .05 + Math.random() * .1; lg.gain.value = f * .004; lf.connect(lg); lg.connect(o.frequency);
+    gn.gain.value = 0; o.connect(gn); o2.connect(gn); gn.connect(audio.out); gn.connect(audio.verb); o.start(); o2.start(); lf.start(); voices.push({ gn, at, f });
+  });
+});
+function updateMusic() { if (!audio.ac) return; const t = audio.ac.currentTime; for (const v of voices) { const k = clamp((L - v.at + 1.5) / 3); v.gn.gain.setTargetAtTime(started ? k * (v.f < 100 ? .05 : .022) : 0, t, .6); } }
+function chime(b) { const base = [523.25, 587.33, 659.25, 783.99, 880, 1046.5]; audio.tone(base[b % base.length], { vol: .045, dur: 4, type: 'sine' }); audio.tone(base[b % base.length] * 1.5, { vol: .02, dur: 3, when: .12 }); }
+
+/* ========== FLUJO ========== */
+const sel = $('#ciudad'); sel.innerHTML = CITIES.map((c, i) => `<option value="${i}">${c[0]}</option>`).join('');
+sel.value = String(store.get('et-ciudad', 1));
+$('#peso').oninput = e => $('#pesoo').textContent = e.target.value;
+$('#peso2').oninput = e => { $('#peso2o').textContent = e.target.value; };
+$('#p1').addEventListener('submit', e => {
+  e.preventDefault(); audio.init(); note = $('#nota').value.trim(); if (!note) return;
+  city = CITIES[+sel.value]; store.set('et-ciudad', +sel.value); w1 = +$('#peso').value;
+  buildCity(); buildGlobe();
+  $('#p1').classList.add('hide'); started = true; L = Lt = LSTART; maxL = L; returned = false;
+  ['#controls', '#ruler', '#readout'].forEach(s => $(s).classList.add('on'));
+  $('#hint').classList.add('on'); setTimeout(() => $('#hint').classList.remove('on'), 6000);
+});
+$('#p2').addEventListener('submit', e => {
+  e.preventDefault(); const w2 = +$('#peso2').value;
+  const log = store.get('et-asombro-log', []); log.unshift({ nota: note, antes: w1, despues: w2, fecha: fechaHoy(), ciudad: city[0] }); store.set('et-asombro-log', log.slice(0, 50));
+  $('#cb1').textContent = w1; $('#cb2').textContent = w2; $('#compare').hidden = false;
+  $('#cmsg').textContent = w2 < w1 ? 'Bajó un poco. No porque el problema desapareciera, sino porque recuperó su tamaño real.' : w2 === w1 ? 'Pesa igual, y está bien. A veces el asombro no quita el peso: te recuerda que no lo cargas solo.' : 'Pesa más. Eso también es información: quizá merece que hables de esto con alguien.';
+  $('#save').hidden = true;
+});
+$('#again').onclick = () => { $('#p2').classList.add('hide'); $('#save').hidden = false; $('#compare').hidden = true; $('#p1').classList.remove('hide'); started = false; ['#controls', '#ruler', '#readout'].forEach(s => $(s).classList.remove('on')); };
+
+/* ========== BUCLE ========== */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (auto) {
+    // más lento en las escalas humanas, más rápido en el vacío; pausa breve en cada banda
+    const near = BANDS.some(b => Math.abs(L - b[0]) < .25);
+    const v = (near ? .22 : .5) * (reduceMotion ? 3 : 1);
+    Lt = clamp(Lt + auto.speed * v * dt * (auto.speed < 0 ? 2.2 : 1), LMIN, LMAX);
+    if ((auto.speed > 0 && Lt >= auto.target) || (auto.speed < 0 && Lt <= auto.target)) { Lt = auto.target; stopAuto(); }
+  }
+  L += (Lt - L) * Math.min(1, dt * 6);
+  maxL = Math.max(maxL, L);
+  if (started && !returned && maxL > 20 && L < LSTART + .2) { returned = true; setTimeout(() => { $('#peso2').value = w1; $('#peso2o').textContent = w1; $('#p2').classList.remove('hide'); }, 900); }
+  draw(); if (started) readout(); updateMusic();
+  requestAnimationFrame(loop);
+}
+resize(); buildCity(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
