@@ -105,25 +105,65 @@ async function callClaude({ system, user, max }) {
   return text;
 }
 
-async function callOpenRouter({ system, user, max }) {
-  const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-      'Content-Type': 'application/json',
-      'X-Title': 'EscapeThor',
-    },
-    body: JSON.stringify({
-      model: OR_MODEL,
-      max_tokens: max * 2,
-      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-    }),
-  });
-  if (!r.ok) throw Object.assign(new Error('openrouter ' + r.status), { status: r.status === 429 ? 429 : 502 });
-  const data = await r.json();
-  const text = (data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
-  if (!text) throw new Error('respuesta vacía');
-  return text;
+// Modelos gratuitos: a veces gastan todo el presupuesto pensando (reasoning) y devuelven
+// el contenido vacío, o el proveedor de turno falla con HTTP 200. Por eso: más tokens,
+// razonamiento bajo, y reintentos con otro modelo si el primero no entrega texto.
+const OR_FALLBACKS = (process.env.OPENROUTER_FALLBACKS || 'openrouter/free').split(',').map((s) => s.trim()).filter(Boolean);
+const OR_BUDGET_MS = 50000;
+
+function orText(c) {
+  if (Array.isArray(c)) c = c.map((p) => (typeof p === 'string' ? p : p?.text || '')).join('');
+  return String(c || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^[\s\S]*<\/think>/, '').trim();
+}
+
+async function orOnce(model, { system, user, max }, ms) {
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST', signal: ctl.signal,
+      headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'EscapeThor' },
+      body: JSON.stringify({
+        model,
+        max_tokens: Math.max(6000, max * 5),
+        reasoning: { effort: 'low', exclude: true },
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+      }),
+    });
+    const raw = await r.text(); let data = null; try { data = JSON.parse(raw); } catch {}
+    if (!r.ok) {
+      console.error('OpenRouter HTTP', r.status, model, raw.slice(0, 600));
+      throw Object.assign(new Error('openrouter ' + r.status), { status: r.status === 429 ? 429 : 502, retry: r.status !== 401 && r.status !== 402 });
+    }
+    const ch = data?.choices?.[0];
+    const text = orText(ch?.message?.content);
+    if (!text) {
+      console.error('OpenRouter vacía', JSON.stringify({
+        pedido: model, modelo: data?.model, proveedor: data?.provider, finish: ch?.finish_reason, nativo: ch?.native_finish_reason,
+        error: data?.error || ch?.error || null, usage: data?.usage || null, razonamiento: (ch?.message?.reasoning || '').length,
+      }));
+      throw Object.assign(new Error('respuesta vacía'), { retry: true });
+    }
+    return text;
+  } catch (e) {
+    if (e.name === 'AbortError') { console.error('OpenRouter tiempo agotado', model); throw Object.assign(new Error('tiempo agotado'), { status: 504, retry: true }); }
+    if (e.retry === undefined) { console.error('OpenRouter red', model, e.message); e.retry = true; }
+    throw e;
+  } finally { clearTimeout(to); }
+}
+
+async function callOpenRouter(p) {
+  const models = [OR_MODEL, ...OR_FALLBACKS];
+  const t0 = Date.now(); let last;
+  for (let i = 0; i < Math.min(3, models.length); i++) {
+    const left = OR_BUDGET_MS - (Date.now() - t0);
+    if (left < 8000) break;
+    try {
+      const text = await orOnce(models[i], p, left);
+      if (i) console.log('OpenRouter respondió en el intento', i + 1, 'con', models[i]);
+      return text;
+    } catch (e) { last = e; if (!e.retry) break; }
+  }
+  throw last || new Error('respuesta vacía');
 }
 
 export default async function handler(req, res) {
