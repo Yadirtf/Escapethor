@@ -38,3 +38,11 @@ button,input,textarea,select{font:inherit;color:inherit}
 .et-help a{color:var(--ink)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Aviso cuando una experiencia 3D no puede arrancar (assets/guard.js) */
+.et-fail{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;width:min(520px,calc(100vw - 28px));padding:20px 22px;border-radius:20px;background:rgba(12,8,26,.96);border:1px solid rgba(255,255,255,.14);box-shadow:0 20px 60px rgba(0,0,0,.6);color:#eee;font:400 14px/1.5 var(--f-ui,system-ui,sans-serif)}
+.et-fail b{display:block;font-size:16px;margin-bottom:6px;color:#fff}
+.et-fail p{margin:0 0 8px}
+.et-fail code{font-family:var(--f-mono,monospace);font-size:12.5px;color:#ffd27a}
+.et-fail small{display:block;opacity:.5;font:400 11px var(--f-mono,monospace);margin-bottom:12px;word-break:break-word}
+.et-fail .row{display:flex;gap:10px;flex-wrap:wrap}
