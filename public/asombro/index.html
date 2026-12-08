@@ -117,11 +117,18 @@ select.et-field option{background:#111}
 import { $, store, makeAudio, muteButton, clamp, lerp, reduceMotion, makeNoise, fechaHoy } from '/assets/et.js';
 
 /* ========== DATOS ========== */
+// [ciudad, lat, lon, código DANE del departamento]. El orden de las 16 primeras se conserva
+// porque la elección guardada en localStorage es un índice.
 const CITIES = [
-  ['Bogotá', 4.711, -74.072], ['Medellín', 6.244, -75.581], ['Cali', 3.452, -76.532], ['Barranquilla', 10.964, -74.796],
-  ['Cartagena', 10.391, -75.479], ['Bucaramanga', 7.119, -73.122], ['Pereira', 4.813, -75.696], ['Manizales', 5.070, -75.517],
-  ['Santa Marta', 11.240, -74.199], ['Cúcuta', 7.893, -72.507], ['Ibagué', 4.438, -75.232], ['Villavicencio', 4.142, -73.626],
-  ['Pasto', 1.214, -77.281], ['Armenia', 4.533, -75.681], ['Tunja', 5.535, -73.367], ['Popayán', 2.444, -76.614],
+  ['Bogotá', 4.711, -74.072, '11'], ['Medellín', 6.244, -75.581, '05'], ['Cali', 3.452, -76.532, '76'], ['Barranquilla', 10.964, -74.796, '08'],
+  ['Cartagena', 10.391, -75.479, '13'], ['Bucaramanga', 7.119, -73.122, '68'], ['Pereira', 4.813, -75.696, '66'], ['Manizales', 5.070, -75.517, '17'],
+  ['Santa Marta', 11.240, -74.199, '47'], ['Cúcuta', 7.893, -72.507, '54'], ['Ibagué', 4.438, -75.232, '73'], ['Villavicencio', 4.142, -73.626, '50'],
+  ['Pasto', 1.214, -77.281, '52'], ['Armenia', 4.533, -75.681, '63'], ['Tunja', 5.535, -73.367, '15'], ['Popayán', 2.444, -76.614, '19'],
+  ['Mocoa', 1.152, -76.647, '86'], ['Leticia', -4.215, -69.940, '91'], ['Arauca', 7.084, -70.759, '81'], ['San Andrés', 12.584, -81.700, '88'],
+  ['Florencia', 1.614, -75.606, '18'], ['Yopal', 5.339, -72.395, '85'], ['Valledupar', 10.463, -73.253, '20'], ['Quibdó', 5.692, -76.658, '27'],
+  ['Montería', 8.748, -75.881, '23'], ['Soacha', 4.579, -74.217, '25'], ['Inírida', 3.865, -67.924, '94'], ['San José del Guaviare', 2.571, -72.645, '95'],
+  ['Neiva', 2.927, -75.282, '41'], ['Riohacha', 11.544, -72.907, '44'], ['Sincelejo', 9.304, -75.398, '70'], ['Mitú', 1.253, -70.234, '97'],
+  ['Puerto Carreño', 6.189, -67.486, '99'],
 ];
 const LY = 9.4607e15, AU = 1.496e11;
 // Bandas de escala: [log10 del ancho visible, nombre, descripción]
@@ -131,7 +138,8 @@ const BANDS = [
   [0.75, 'Tu <em>cuarto</em>', 'Las cuatro paredes donde ocurre la mayoría de las noches largas.'],
   [2.2, 'Tu <em>barrio</em>', 'Cientos de ventanas encendidas. Detrás de cada una, alguien con su propia nota.'],
   [3.9, '{city} <em>de noche</em>', 'Millones de personas. Algunas despiertas, pensando en lo mismo que tú.'],
-  [6.0, 'Colombia y <em>el continente</em>', 'Las luces dibujan dónde vivimos. Tu ciudad es un punto entre puntos.'],
+  [5.2, '{dpto}', 'Tu departamento, uno de los 32 de Colombia. Desde aquí, tu ciudad ya es solo un brillo.'],
+  [6.0, 'Colombia y <em>el continente</em>', 'Treinta y dos departamentos, cincuenta millones de personas. Tu ciudad es un punto entre puntos.'],
   [7.3, 'La Tierra <em>de noche</em>', 'Todo lo que alguna vez te ha pasado ocurrió sobre esta esfera.'],
   [8.6, 'La órbita <em>de la Luna</em>', '384.400 km. La luz tarda poco más de un segundo en cruzarla.'],
   [11.4, 'El <em>Sol</em> y los planetas interiores', 'La Tierra es un punto azul que da una vuelta al año alrededor de una estrella común.'],
@@ -198,7 +206,7 @@ const UNI = 8.8e26;
 const [cityC, cg] = off(1400);
 const CITY_SIZE = 6e4;
 function buildCity() {
-  cg.clearRect(0, 0, 1400, 1400); cg.fillStyle = '#050509'; cg.fillRect(0, 0, 1400, 1400);
+  cg.clearRect(0, 0, 1400, 1400);
   const rr = (s => () => (s = (s * 48271) % 2147483647) / 2147483647)(Math.round((city[1] + 90) * 1000));
   cg.globalCompositeOperation = 'lighter';
   const roads = [];
@@ -242,7 +250,12 @@ function buildGlobe() {
     const c = Math.asin(rho), sc = Math.sin(c), cc = Math.cos(c);
     const lat = rho ? Math.asin(cc * sl + y * sc * cl / rho) : lat0, lon = lon0 + Math.atan2(x * sc, rho * cl * cc - y * sl * sc);
     const i = (py * S + px) * 4, limb = Math.pow(cc, .35);
-    if (src) { let u = ((lon / (2 * Math.PI) + .5) % 1 + 1) % 1, v = .5 - lat / Math.PI; const k = ((v * ih | 0) * iw + (u * iw | 0)) * 4; d[i] = src[k] * limb * 1.15; d[i + 1] = src[k + 1] * limb * 1.1; d[i + 2] = src[k + 2] * limb + 8 * (1 - cc); }
+    if (src) {
+      const u = ((lon / (2 * Math.PI) + .5) % 1 + 1) % 1 * iw - .5, v = (.5 - lat / Math.PI) * ih - .5;
+      const x0 = Math.floor(u), y0 = clamp(Math.floor(v), 0, ih - 2), fx = u - x0, fy = clamp(v - y0, 0, 1), xa = (x0 + iw) % iw, xb = (x0 + 1) % iw;
+      const k00 = (y0 * iw + xa) * 4, k10 = (y0 * iw + xb) * 4, k01 = k00 + iw * 4, k11 = k10 + iw * 4;
+      const sm = (o) => (src[k00 + o] * (1 - fx) + src[k10 + o] * fx) * (1 - fy) + (src[k01 + o] * (1 - fx) + src[k11 + o] * fx) * fy;
+      d[i] = sm(0) * limb * 1.15; d[i + 1] = sm(1) * limb * 1.1; d[i + 2] = sm(2) * limb + 8 * (1 - cc); }
     else { const n = N2.fbm(lon * 3, lat * 3, 4); d[i] = d[i + 1] = n > .05 ? 40 : 8; d[i + 2] = n > .05 ? 30 : 20; }
     d[i + 3] = 255;
   }
@@ -404,6 +417,7 @@ function draw() {
     const al = fade(ePx, 1.5, 8, sm * 8, sm * 40);
     if (al > 0) { g.globalAlpha = al; const ag = g.createRadialGradient(cx, cy, ePx * .48, cx, cy, ePx * .62); ag.addColorStop(0, 'rgba(90,150,255,.35)'); ag.addColorStop(1, 'rgba(90,150,255,0)'); g.fillStyle = ag; g.beginPath(); g.arc(cx, cy, ePx * .62, 0, 7); g.fill(); g.drawImage(globeC, cx - ePx / 2, cy - ePx / 2, ePx, ePx); g.globalAlpha = 1; }
   }
+  if (ePx > 1.5) drawDptos(cx, cy, ePx, sm);
   // Ciudad
   drawImageLayer(cityC, CITY_SIZE, 0, 0, ppm, fade(CITY_SIZE * ppm, 3, 30, sm * 14, sm * 40) * 1, 'lighter');
   // Barrio
@@ -413,6 +427,43 @@ function draw() {
   drawRoom(ppm, fade(4.5 * ppm, 3, 40, sm * 6, sm * 16));
   drawDesk(ppm, fade(1.5 * ppm, 4, 40, sm * 18, sm * 60));
   drawNote(ppm);
+}
+
+/* ========== DEPARTAMENTOS ========== */
+// Fronteras del DANE (MGN 2018, simplificadas) proyectadas igual que el globo: ortográfica centrada en tu ciudad.
+const DPTO_NOMBRES = { '05': 'Antioquia', '08': 'Atlántico', '11': 'Bogotá D.C.', '13': 'Bolívar', '15': 'Boyacá', '17': 'Caldas', '18': 'Caquetá', '19': 'Cauca', '20': 'Cesar', '23': 'Córdoba', '25': 'Cundinamarca', '27': 'Chocó', '41': 'Huila', '44': 'La Guajira', '47': 'Magdalena', '50': 'Meta', '52': 'Nariño', '54': 'Norte de Santander', '63': 'Quindío', '66': 'Risaralda', '68': 'Santander', '70': 'Sucre', '73': 'Tolima', '76': 'Valle del Cauca', '81': 'Arauca', '85': 'Casanare', '86': 'Putumayo', '88': 'San Andrés y Providencia', '91': 'Amazonas', '94': 'Guainía', '95': 'Guaviare', '97': 'Vaupés', '99': 'Vichada' };
+function dptoNombre(c) { return DPTO_NOMBRES[c] || ''; }
+let DPTOS = null;
+fetch('/assets/colombia-dptos.json').then((r) => r.json()).then((j) => { DPTOS = j.d; }).catch(() => {});
+const RAD = Math.PI / 180;
+function drawDptos(cx, cy, ePx, sm) {
+  if (!DPTOS) return;
+  const R = ePx / 2, colPx = 1.7e6 * (ePx / EARTH); // ancho aproximado de Colombia en pantalla
+  const al = fade(colPx, sm * .25, sm * .7, sm * 9, sm * 30); if (al <= .01) return;
+  const lat0 = city[1] * RAD, lon0 = city[2] * RAD, sl = Math.sin(lat0), cl = Math.cos(lat0);
+  const P = (lon, lat) => { const la = lat * RAD, dl = lon * RAD - lon0, cla = Math.cos(la); return [cx + R * cla * Math.sin(dl), cy - R * (cl * Math.sin(la) - sl * cla * Math.cos(dl))]; };
+  const pxPerDeg = R * RAD, mine = city[3];
+  g.save(); g.lineJoin = 'round';
+  for (const d of DPTOS) {
+    const own = d.c === mine;
+    g.beginPath();
+    for (const ring of d.r) { ring.forEach(([lo, la], i) => { const [x, y] = P(lo, la); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); }
+    if (own) { g.globalAlpha = al * (.07 + .03 * Math.sin(performance.now() / 600)); g.fillStyle = '#ffe08a'; g.fill(); }
+    g.globalAlpha = al * (own ? .95 : .42); g.strokeStyle = own ? '#ffe08a' : 'rgba(190,210,255,1)'; g.lineWidth = own ? 1.6 : .8; g.stroke();
+  }
+  // Nombres: solo los que caben, y siempre el tuyo
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const d of DPTOS) {
+    const own = d.c === mine, size = d.s * pxPerDeg;
+    const la = fade(size, own ? 20 : 70, own ? 50 : 130, 1e9, 2e9) * al; if (la <= .02) continue;
+    const [x, y] = own ? P(city[2], city[1]) : P(d.l[0], d.l[1]);
+    const ly = own ? y + 24 : y; if (x < -50 || x > W + 50 || ly < -20 || ly > H + 20) continue;
+    g.globalAlpha = la; g.font = own ? '600 12px "JetBrains Mono",monospace' : '500 9.5px "JetBrains Mono",monospace';
+    g.fillStyle = own ? '#ffe08a' : 'rgba(225,232,255,.8)'; g.fillText(d.n.toUpperCase(), x, ly);
+  }
+  // Tu ciudad
+  const [x, y] = P(city[2], city[1]); g.globalAlpha = al; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill();
+  g.restore();
 }
 
 /* ========== LECTURA ========== */
@@ -432,7 +483,7 @@ function readout() {
   if (b !== lastBand) {
     lastBand = b; const [, n, d] = BANDS[b];
     const h2 = $('#name'), p = $('#desc'); h2.style.opacity = p.style.opacity = 0;
-    setTimeout(() => { h2.innerHTML = n.replace('{city}', city[0]); p.textContent = d; h2.style.opacity = p.style.opacity = 1; }, 250);
+    setTimeout(() => { h2.innerHTML = n.replace('{city}', city[0]).replace('{dpto}', dptoNombre(city[3])); p.textContent = d; h2.style.opacity = p.style.opacity = 1; }, 250);
     if (started && b > 0) chime(b);
   }
   const m = Math.pow(10, L), e = Math.floor(L);
@@ -492,7 +543,9 @@ function updateMusic() { if (!audio.ac) return; const t = audio.ac.currentTime; 
 function chime(b) { const base = [523.25, 587.33, 659.25, 783.99, 880, 1046.5]; audio.tone(base[b % base.length], { vol: .045, dur: 4, type: 'sine' }); audio.tone(base[b % base.length] * 1.5, { vol: .02, dur: 3, when: .12 }); }
 
 /* ========== FLUJO ========== */
-const sel = $('#ciudad'); sel.innerHTML = CITIES.map((c, i) => `<option value="${i}">${c[0]}</option>`).join('');
+const sel = $('#ciudad');
+sel.innerHTML = CITIES.map((c, i) => [i, c]).sort((x, y) => dptoNombre(x[1][3]).localeCompare(dptoNombre(y[1][3]), 'es'))
+  .map(([i, c]) => `<option value="${i}">${dptoNombre(c[3])} · ${c[0]}</option>`).join('');
 sel.value = String(store.get('et-ciudad', 1));
 $('#peso').oninput = e => $('#pesoo').textContent = e.target.value;
 $('#peso2').oninput = e => { $('#peso2o').textContent = e.target.value; };
